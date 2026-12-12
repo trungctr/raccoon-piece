@@ -91,8 +91,14 @@
 
 	/* ------------------------------------------------------- Den thứ hai */
 
-	/** Hang riêng cho khung chat: thư mục riêng, cacheVersion riêng, dọn riêng. */
-	const chat = RC.den({ name: 'chat', componentPath: 'demo/chat/', cache: 'local', cacheVersion: '1' })
+	/** Hang riêng cho khung chat: thư mục riêng, danh sách allow riêng, cacheVersion riêng, dọn riêng. */
+	const chat = RC.den({
+		name: 'chat',
+		componentPath: 'demo/chat/',
+		allow: ['chat-line'], // hang chat chỉ tải đúng 1 component này
+		cache: 'local',
+		cacheVersion: '1'
+	})
 
 	/** Kịch bản chém gió của bầy gấu mèo. */
 	const LINES = [

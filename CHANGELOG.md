@@ -1,5 +1,17 @@
 # Nhật ký thay đổi
 
+## 2.2.0
+
+**Bảo mật** (xem mục "Nâng cấp từ 2.1 lên 2.2" trong README)
+
+- Component chỉ được tải từ bên trong `componentPath`, không có tuỳ chọn tắt. Tên có `..`, `/` ở đầu, `?`, `#`, `%`, `\`, `:`, khoảng trắng hoặc không phải chuỗi bị chặn trước khi tải. Trước đây tên như `../uploads/x` vẫn qua được vì cùng domain
+- Chặn cả khi server chuyển hướng component ra ngoài thư mục
+
+**Thêm**
+
+- `allow`: danh sách component / thư mục con được phép, dùng trong `RC.configure()` hoặc `RC.den()`. Danh sách của den được khoá lại khi tạo
+- Cách viết ngắn `RC.den('admin/', 'shared/button')`: den chỉ tải được các thư mục / component được liệt kê
+
 ## 2.1.0
 
 **Thêm**

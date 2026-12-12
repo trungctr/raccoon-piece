@@ -134,12 +134,19 @@ RC.cleanDen()                                       // dọn hang của mọi de
 
 				<ol class="chat" id="chat" aria-live="polite"></ol>
 
-				<pre class="code"><code>const chat = RC.den({ name: 'chat', componentPath: 'demo/chat/', cache: 'local', cacheVersion: '1' })
+				<pre class="code"><code>const chat = RC.den({
+  name: 'chat',
+  componentPath: 'demo/chat/',
+  allow: ['chat-line'],  // từ 2.2.0: chỉ tải đúng component này
+  cache: 'local',
+  cacheVersion: '1'
+})
 
 chat.drop('chat-line', 'chat', { who: 'Bông', text: 'Ê Mochi...', side: 'left' })
 chat.drop('chat-line', 'chat', [line1, line2, line3]) // mảng: thả lần lượt từng câu
 chat.swap('chat-line', 'chat', line1)                // dọn khung chat rồi thả
-chat.cleanDen()                                      // chỉ dọn hang chat</code></pre>
+chat.cleanDen()                                      // chỉ dọn hang chat
+chat.drop('../den/raccoon-card', 'chat')             // bị chặn: ngoài thư mục và ngoài allow</code></pre>
 			</section>
 
 			<!-- PAW -->

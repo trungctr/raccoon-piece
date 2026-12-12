@@ -1,6 +1,19 @@
 {
-	"latest": "2.1.0",
+	"latest": "2.2.0",
 	"versions": [
+		{
+			"version": "2.2.0",
+			"date": "2026-12-12",
+			"url": "https://trungctr.github.io/raccoon-piece/releases/2.2.0/raccoon-piece.js",
+			"sha384": "sha384-iGxptJWa7YEoDPBWrQ6eZvdn/YGWZPpg+/z3jmoNczSK2UC8Zmo75n2heS9eo8Wx",
+			"size": 45132,
+			"notes": [
+				"Component chỉ được tải từ bên trong componentPath, không có tuỳ chọn tắt. Tên có .., / ở đầu, ?, #, %, \\, :, khoảng trắng hoặc không phải chuỗi bị chặn trước khi tải. Trước đây tên như ../uploads/x vẫn qua được vì cùng domain",
+				"Chặn cả khi server chuyển hướng component ra ngoài thư mục",
+				"allow: danh sách component / thư mục con được phép, dùng trong RC.configure() hoặc RC.den(). Danh sách của den được khoá lại khi tạo",
+				"Cách viết ngắn RC.den('admin/', 'shared/button'): den chỉ tải được các thư mục / component được liệt kê"
+			]
+		},
 		{
 			"version": "2.1.0",
 			"date": "2026-12-12",

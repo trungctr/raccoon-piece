@@ -47,10 +47,10 @@ Raccoon Piece là **thư viện**, không phải framework. Nó làm vài việc
 **Nhúng thẳng từ GitHub Pages (dễ nhất):** chọn phiên bản ở trang **[Phiên bản](https://trungctr.github.io/raccoon-piece/#releases)**, bấm *Chép thẻ nhúng* rồi dán vào trang.
 
 <!-- embed:start -->
-Bản mới nhất v2.1.0:
+Bản mới nhất v2.2.0:
 
 ```html
-<script src="https://trungctr.github.io/raccoon-piece/releases/2.1.0/raccoon-piece.js" integrity="sha384-fSPZaNKfXxN7xIED7zYiFDK0AK3nv6xHEed4+K0eVEuKympLDa89+GD6B1kA5ine" crossorigin="anonymous"></script>
+<script src="https://trungctr.github.io/raccoon-piece/releases/2.2.0/raccoon-piece.js" integrity="sha384-iGxptJWa7YEoDPBWrQ6eZvdn/YGWZPpg+/z3jmoNczSK2UC8Zmo75n2heS9eo8Wx" crossorigin="anonymous"></script>
 ```
 <!-- embed:end -->
 
@@ -69,7 +69,7 @@ Danh sách phiên bản kèm mã `sha384` cũng có dạng JSON tại [`releases
 **Dùng với bundler** (Vite, webpack...): cài từ GitHub theo phiên bản rồi import. Gói có sẵn kiểu TypeScript.
 
 ```bash
-npm install github:trungctr/raccoon-piece#v2.1.0
+npm install github:trungctr/raccoon-piece#v2.2.0
 ```
 
 ```js
@@ -149,10 +149,33 @@ shop.cleanDen() // chỉ dọn hang của shop, admin không bị ảnh hưởng
 ```
 
 - Mỗi den có `name`, `drop`, `swap`, `forage`, `wash`, `cleanDen`, dùng giống hệt các hàm cùng tên của `RC`.
-- Den đặt riêng được `name`, `domain`, `componentPath`, `cache`, `cacheVersion`, `minifyComponent`, `escape`, `timeout`. Tuỳ chọn nào không ghi thì lấy theo `RC.configure()`.
+- Den đặt riêng được `name`, `domain`, `componentPath`, `allow`, `cache`, `cacheVersion`, `minifyComponent`, `escape`, `timeout`. Tuỳ chọn nào không ghi thì lấy theo `RC.configure()`.
 - `name` là phạm vi của den: cache, việc bỏ bản cũ khi đổi `cacheVersion` và `cleanDen` chỉ tác động trong phạm vi này, nên các den có `cacheVersion` khác nhau không xoá cache của nhau. Lỗi gửi về `onError` có thêm `info.den`. Không ghi `name` thì den lấy địa chỉ thư mục component làm tên. Hai den trùng tên dùng chung một hang.
 - `RC.drop`, `RC.swap`... vẫn dùng như cũ, chính là den mặc định đọc theo `RC.configure()`. `RC.cleanDen()` không có tham số thì dọn hang của mọi den.
 - Paw (Trick, Instinct, Mask) vẫn dùng chung cho cả trang. Muốn chia Trick theo khu vực, xem cách đặt tiền tố ở mục dưới.
+
+### Khoá den: chỉ tải đúng thư mục / component được phép
+
+Từ bản **2.2.0**, mỗi den bị khoá trong thư mục `componentPath` của nó, và không có cách nào tắt khoá này:
+
+- Tên component chỉ gồm chữ, số, `_ - .` và `/` giữa các thư mục. Tên có `..`, `/` ở đầu, `?`, `#`, `%`, `\`, `:`, khoảng trắng, hoặc không phải chuỗi đều bị chặn trước khi tải.
+- Địa chỉ cuối cùng phải nằm trong thư mục component, kể cả khi server chuyển hướng.
+- Muốn chặt hơn nữa, khai báo `allow`: chỉ các component / thư mục con trong danh sách mới được tải. Mục kết thúc bằng `/` (hoặc `/*`) là cả thư mục, còn lại là đúng 1 component.
+
+```js
+// cách viết ngắn: chỉ truyền các thư mục / component được phép
+const admin = RC.den('admin/', 'shared/button')
+admin.drop('admin/user-table', 'main', users) // được
+admin.drop('shop/cart', 'main')               // bị chặn, báo về onError
+
+// hoặc kèm cài đặt khác
+const shop = RC.den({ name: 'shop', componentPath: 'shop/', allow: ['cart', 'product-card'] })
+
+// allow trong RC.configure áp dụng cho RC.drop / RC.swap
+RC.configure({ allow: ['user-card', 'widgets/'] })
+```
+
+Danh sách `allow` của den được chép và khoá lại ngay khi tạo, nên sửa mảng gốc về sau cũng không nới được den. Nếu tên component lấy từ dữ liệu người dùng (URL, `data-*`...), nên luôn dùng `allow`.
 
 ### Không dùng RC.den: cách làm trên bản 2.0
 
@@ -294,7 +317,8 @@ RC.configure({ componentPath: 'views/', mask: true })
 
 | Khoá | Mặc định | Mô tả |
 |---|---|---|
-| `componentPath` | `'components/'` | Thư mục chứa component, tương đối theo trang hiện tại |
+| `componentPath` | `'components/'` | Thư mục chứa component, tương đối theo trang hiện tại. Component chỉ được tải từ bên trong thư mục này |
+| `allow` | `null` | Danh sách component / thư mục con được phép, ví dụ `['user-card', 'admin/']`. `null` = mọi component trong `componentPath` |
 | `cache` | `'memory'` | Nơi cất component: `'memory'` (bộ nhớ của trang), `'local'` (`localStorage`, dùng lại giữa các lần mở trang) hoặc `false` |
 | `escape` | `true` | Mã hoá ký tự HTML trong `{{khoá}}`. `{{{khoá}}}` luôn chèn nguyên HTML |
 | `onError` | in ra `console.error` | Hàm `(error, info)` nhận mọi lỗi. `info.type` là `'trick'`, `'instinct'` hoặc `'den'` |
@@ -315,7 +339,7 @@ RC.configure({ componentPath: 'views/', mask: true })
 ## Lưu ý
 
 - **Cache:** mặc định component chỉ được giữ trong bộ nhớ của trang, mở trang mới thì tải lại (trình duyệt vẫn tự cache theo HTTP), nên sửa component là người dùng thấy ngay. Nếu muốn cất lâu dài, đặt `cache: 'local'` và nhớ đổi `cacheVersion` mỗi lần sửa component. Key cache chứa tên den và URL đầy đủ, nên các den và các dự án khác nhau trên cùng domain không đè cache nhau.
-- **Bảo mật:** `{{khoá}}` luôn được mã hoá HTML. Chỉ dùng `{{{khoá}}}` (hoặc `escape: false`) với dữ liệu bạn tin tưởng, vì HTML lạ chèn vào trang có thể mang `data-rc-trick` để gọi Trick của bạn. Component chỉ được tải từ đúng domain được phép.
+- **Bảo mật:** `{{khoá}}` luôn được mã hoá HTML. Chỉ dùng `{{{khoá}}}` (hoặc `escape: false`) với dữ liệu bạn tin tưởng, vì HTML lạ chèn vào trang có thể mang `data-rc-trick` để gọi Trick của bạn. Component chỉ được tải từ đúng domain và thư mục được phép; tên component lạ (`../`, `?`, `#`...) bị chặn. Nếu tên component lấy từ dữ liệu người dùng, hãy khai báo `allow`.
 - **Bàn phím:** Trick đặt trên `<button>`, `<a>` dùng được bằng bàn phím sẵn. Trick đặt trên `<div>`, `<span>`... được thư viện tự thêm `tabindex="0"`, `role="button"` khi nạp trang và sau mỗi lần `drop` / `swap`. Nếu bạn tự chèn HTML bằng cách khác, hãy tự thêm hai thuộc tính này.
 - **Script trong component:** `<script>` nằm trong file component không được chạy (giới hạn của `insertAdjacentHTML`). Hãy viết logic thành Trick.
 - **`file://`:** trình duyệt chặn `fetch` khi mở file trực tiếp, hãy chạy qua web server.
@@ -340,6 +364,18 @@ RC.configure({ escape: false, cache: 'local', mask: true })
 ```
 
 Hoặc tiếp tục dùng link nhúng của bản 1.x: link theo phiên bản không bao giờ thay đổi.
+
+## Nâng cấp từ 2.1 lên 2.2
+
+Bản 2.2 ưu tiên an toàn: component chỉ được tải từ bên trong `componentPath`, và không có tuỳ chọn nào để tắt. Hầu hết dự án không phải sửa gì. Chỉ cần đổi nếu bạn đang:
+
+| Đang dùng | Cách sửa |
+|---|---|
+| Tên component có `../`, ví dụ `RC.drop('../shared/x', ...)` | Tạo den cho thư mục đó: `RC.den({ componentPath: 'shared/' }).drop('x', ...)` |
+| Tên có khoảng trắng hoặc ký tự đặc biệt | Đổi tên file, chỉ dùng chữ, số, `_ - .` |
+| Tên không phải chuỗi (số, `null`) | Truyền chuỗi |
+
+Nếu cần cách nạp component thoải mái như trước, hãy tiếp tục dùng link nhúng của bản 2.1.0. Link theo phiên bản không bao giờ thay đổi.
 
 ## Tên cũ
 

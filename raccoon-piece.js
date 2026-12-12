@@ -1,5 +1,5 @@
 /*
- * RACCOON PIECE 🦝 v2.1.0
+ * RACCOON PIECE 🦝 v2.2.0
  * Thư viện front-end tí hon, không phụ thuộc thư viện khác, gồm 2 phần:
  *   1. Den (hang) - tha component HTML từ server về, cất vào hang (localStorage)
  *                   và "rửa" chúng cùng dữ liệu vào các chỗ {{biến}}
@@ -60,7 +60,7 @@
 	// thư viện chỉ chạy trên trình duyệt
 	if (!window || !document) return
 
-	const VERSION = '2.1.0'
+	const VERSION = '2.2.0'
 
 	/* =====================================================================
 	 * CẤU HÌNH
@@ -93,7 +93,11 @@
 		// component chỉ được tải từ đúng domain này, URL trỏ ra ngoài sẽ bị chặn
 		domain: null,
 		// thư mục chứa các file component (.html), tương đối theo domain / trang hiện tại
+		// component chỉ được tải từ bên trong thư mục này: tên có '..', '?', '#', '%', '\\'... bị chặn
 		componentPath: 'components/',
+		// danh sách component / thư mục con được phép tải, ví dụ ['user-card', 'admin/']
+		// null = mọi component nằm trong componentPath; có danh sách thì ngoài danh sách đều bị chặn
+		allow: null,
 		// nơi cất component đã tải:
 		//   'memory' = giữ trong bộ nhớ của trang, tải lại khi mở trang mới (trình duyệt tự cache theo HTTP)
 		//   'local'  = cất vào localStorage, dùng lại giữa các lần mở trang; nhớ đổi cacheVersion khi sửa component
@@ -101,7 +105,7 @@
 		cache: 'memory',
 		// phiên bản cache 'local'; đổi giá trị này khi sửa component để bỏ bản cũ đã cất
 		cacheVersion: '',
-		// tiền tố key cache trong localStorage (key = tiền tố + phiên bản + URL đầy đủ của component)
+		// tiền tố key cache trong localStorage (key = tiền tố + tên den | phiên bản | URL đầy đủ của component)
 		cachePrefix: 'rc-den:',
 		// true = xoá \n và \t khỏi component trước khi cất
 		minifyComponent: false,
@@ -275,7 +279,7 @@
 	 * ===================================================================== */
 
 	/** Các cài đặt mà mỗi den được đặt riêng qua RC.den(); còn lại lấy theo config chung. */
-	const DEN_OPTIONS = ['name', 'domain', 'componentPath', 'cache', 'cacheVersion', 'minifyComponent', 'escape', 'timeout']
+	const DEN_OPTIONS = ['name', 'domain', 'componentPath', 'allow', 'cache', 'cacheVersion', 'minifyComponent', 'escape', 'timeout']
 
 	/** Các component đang được tha về (khoá: phạm vi|URL), tránh tải trùng khi gọi cùng lúc. */
 	const foraging = {}
@@ -323,20 +327,63 @@
 	}
 
 	/**
-	 * Tạo địa chỉ file của component. Chỉ cho phép URL thuộc đúng domain được phép
-	 * (domain của den, defaultDomain, hoặc domain của trang), để tên component lấy từ
-	 * dữ liệu người dùng như '//evil.com/x' không thể kéo HTML lạ vào trang.
+	 * Tên component hợp lệ: các đoạn gồm chữ, số, _ - . nối bằng /, mỗi đoạn không bắt đầu
+	 * bằng dấu chấm. Nhờ vậy tên không thể chứa '..', '/' ở đầu, '?', '#', '%', '\\', ':'...
+	 */
+	const SAFE_NAME = /^[\w-][\w.-]*(\/[\w-][\w.-]*)*$/
+
+	/**
+	 * Tên component có nằm trong danh sách allow không.
+	 * Mục kết thúc bằng '/' (hoặc '/*') là cả thư mục con đó, còn lại là đúng 1 component.
+	 * @param {string[]} allow - danh sách được phép
+	 * @param {string} name - tên component
+	 * @returns {boolean}
+	 */
+	function allowed(allow, name) {
+		return [].concat(allow).some(function (item) {
+			item = String(item)
+			if (item.slice(-2) === '/*') item = item.slice(0, -1)
+			return item.slice(-1) === '/' ? name.indexOf(item) === 0 : name === item
+		})
+	}
+
+	/**
+	 * Thư mục gốc của den: chỉ component nằm bên trong địa chỉ này mới được tải.
+	 * @param {?Object} own
+	 * @returns {string}
+	 */
+	function denRoot(own) {
+		return new URL(setting(own, 'componentPath'), denBase(own)).href
+	}
+
+	/**
+	 * Tạo địa chỉ file của component, kèm 4 lớp kiểm tra để tên component lấy từ dữ liệu
+	 * người dùng không thể kéo HTML lạ vào trang:
+	 *   1. tên chỉ gồm chữ, số, _ - . và / giữa các thư mục (chặn '..', '?', '#', '%', '\\'...)
+	 *   2. nếu có danh sách allow: tên phải nằm trong danh sách
+	 *   3. URL phải thuộc đúng domain được phép (domain của den, defaultDomain hoặc của trang)
+	 *   4. URL phải nằm bên trong thư mục componentPath
 	 * @param {?Object} own
 	 * @param {string} name - tên component
 	 * @returns {string} URL đầy đủ tới file .html
-	 * @throws {Error} khi URL trỏ ra ngoài domain được phép
+	 * @throws {Error} khi tên không hợp lệ hoặc URL nằm ngoài vùng được phép
 	 */
 	function denUrl(own, name) {
+		if (typeof name !== 'string' || !SAFE_NAME.test(name)) {
+			throw new Error('tên component "' + name + '" không hợp lệ (chỉ dùng chữ, số, _ - . và / giữa các thư mục), đã chặn')
+		}
+		const allow = setting(own, 'allow')
+		if (allow && !allowed(allow, name)) {
+			throw new Error('component "' + name + '" không có trong danh sách allow, đã chặn')
+		}
 		const base = denBase(own)
 		const url = new URL(setting(own, 'componentPath') + name + '.html', base)
-		const allowed = new URL(base).origin
-		if (url.origin !== allowed) {
-			throw new Error('component "' + name + '" trỏ ra ngoài ' + allowed + ', đã chặn')
+		const origin = new URL(base).origin
+		if (url.origin !== origin) {
+			throw new Error('component "' + name + '" trỏ ra ngoài ' + origin + ', đã chặn')
+		}
+		if (url.href.indexOf(denRoot(own)) !== 0 || url.search || url.hash) {
+			throw new Error('component "' + name + '" nằm ngoài thư mục ' + denRoot(own) + ', đã chặn')
 		}
 		return url.href
 	}
@@ -512,10 +559,15 @@
 		if (foraging[id]) return foraging[id]
 
 		const minify = setting(own, 'minifyComponent')
+		const root = denRoot(own)
 		foraging[id] = fetchWithTimeout(url, setting(own, 'timeout'))
 			.then(function (response) {
 				if (!response.ok) {
 					throw new Error('không tha được component ' + name + ' (' + response.status + ')')
+				}
+				// server chuyển hướng ra ngoài thư mục component thì cũng chặn
+				if (response.url && response.url.indexOf(root) !== 0) {
+					throw new Error('component "' + name + '" bị chuyển hướng tới ' + response.url + ', đã chặn')
 				}
 				return response.text()
 			})
@@ -667,16 +719,26 @@
 	 * Tạo 1 hang riêng (den) với cài đặt riêng, dành cho trang lớn có nhiều khu vực:
 	 * mỗi khu vực lấy component từ thư mục / domain riêng, cache riêng, dọn riêng.
 	 * Cài đặt nào không ghi thì lấy theo RC.configure(). Paw (Trick, Instinct) vẫn dùng chung.
-	 * @param {{name?: string, domain?: string, componentPath?: string, cache?: ('memory'|'local'|boolean),
-	 *   cacheVersion?: string, minifyComponent?: boolean, escape?: boolean, timeout?: number}} [options]
+	 * Den chỉ tải được component nằm trong componentPath của nó, và nếu có allow thì chỉ
+	 * những component / thư mục con có trong danh sách. Danh sách được chép và khoá lại
+	 * ngay khi tạo den.
+	 * @param {string|{name?: string, domain?: string, componentPath?: string, allow?: string[],
+	 *   cache?: ('memory'|'local'|boolean), cacheVersion?: string, minifyComponent?: boolean,
+	 *   escape?: boolean, timeout?: number}} [options] - cài đặt riêng; hoặc truyền thẳng các
+	 *   thư mục / component được phép: RC.den('admin/', 'shared/button')
 	 *   name: tên den, dùng làm phạm vi cache và báo lỗi; mặc định là địa chỉ thư mục component
 	 * @returns {{name: string, forage: Function, wash: Function, drop: Function, swap: Function, cleanDen: Function}}
 	 * @example
 	 * const shop = RC.den({ name: 'shop', componentPath: 'shop/', cache: 'local', cacheVersion: '3' })
 	 * shop.drop('cart', 'sidebar', cart)
 	 * shop.cleanDen() // chỉ dọn hang của shop
+	 * @example
+	 * const admin = RC.den('admin/', 'shared/button') // chỉ tải admin/* và shared/button
+	 * admin.drop('admin/user-table', 'main', users)
+	 * admin.drop('shop/cart', 'main') // bị chặn: ngoài danh sách
 	 */
 	function den(options) {
+		if (typeof options === 'string') options = { allow: [].slice.call(arguments) }
 		const own = {}
 		Object.keys(options || {}).forEach(function (key) {
 			if (DEN_OPTIONS.indexOf(key) < 0) {
@@ -685,6 +747,8 @@
 			}
 			own[key] = options[key]
 		})
+		// chép và đóng băng danh sách allow: sửa mảng gốc sau này cũng không nới được den
+		if (own.allow) own.allow = Object.freeze([].concat(own.allow).map(String))
 		if (!own.name) own.name = new URL(setting(own, 'componentPath'), denBase(own)).href
 
 		return Object.freeze({

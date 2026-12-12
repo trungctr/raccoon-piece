@@ -1,4 +1,4 @@
-// Kiểu TypeScript cho Raccoon Piece 2.1.0
+// Kiểu TypeScript cho Raccoon Piece 2.2.0
 // Dùng được cả khi nhúng bằng <script> (biến global RC) lẫn khi import qua bundler.
 
 declare const RC: RC.API
@@ -32,7 +32,10 @@ declare namespace RC {
 
 	interface Config {
 		domain: string | null
+		/** Thư mục chứa component; chỉ component bên trong thư mục này mới được tải. */
 		componentPath: string
+		/** Component / thư mục con được phép, ví dụ ['user-card', 'admin/']; null = mọi component trong componentPath. */
+		allow: string[] | null
 		/** 'memory' (mặc định), 'local' (localStorage) hoặc false. true = 'local'. */
 		cache: 'memory' | 'local' | boolean
 		cacheVersion: string
@@ -62,6 +65,8 @@ declare namespace RC {
 		name?: string
 		domain?: string | null
 		componentPath?: string
+		/** Chỉ cho tải các component / thư mục con này ('admin/' hoặc 'admin/*' = cả thư mục). */
+		allow?: string[] | null
 		cache?: 'memory' | 'local' | boolean
 		cacheVersion?: string
 		minifyComponent?: boolean
@@ -94,6 +99,8 @@ declare namespace RC {
 		cleanDen(name?: string): void
 		/** Tạo 1 hang riêng cho 1 khu vực của trang. */
 		den(options?: DenOptions): Den
+		/** Tạo 1 hang chỉ tải được các thư mục / component được liệt kê: RC.den('admin/', 'shared/button'). */
+		den(...allow: [string, ...string[]]): Den
 
 		// Paw
 		trick(name: string, trick: Trick): () => void

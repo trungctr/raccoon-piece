@@ -383,6 +383,64 @@
 		}
 	})
 
+	await test('bảo mật: tên component không thoát được khỏi thư mục, không gọi fetch', async () => {
+		let fetches = 0
+		const realFetch = window.fetch
+		window.fetch = function () {
+			fetches++
+			return realFetch.apply(this, arguments)
+		}
+		const bad = ['../item', 'a/../../item', './item', '/item', '.hidden', 'a//b', 'x?', 'x#', '%2e%2e/item', '..\\item', 'a\\b', 'javascript:x', ' item', '', 'a/', null]
+		const results = []
+		try {
+			for (const name of bad) results.push(await RC.forage(name).then(() => 'tải ' + name, () => 'chặn'))
+			results.push(await RC.den({ componentPath: 'fixtures/den-a/' }).forage('../item').then(() => 'tải den', () => 'chặn'))
+		} finally {
+			window.fetch = realFetch
+		}
+		eq(results.filter((r) => r !== 'chặn'), [])
+		eq(fetches, 0)
+		eq(await RC.forage('den-a/item'), '<i>A{{v}}</i>\n', 'thư mục con hợp lệ vẫn dùng được')
+	})
+
+	await test('bảo mật: allow chỉ cho đúng component / thư mục con trong danh sách', async () => {
+		const errors = []
+		RC.configure({ onError: (e) => errors.push(e.message) })
+		const list = ['item', 'den-a/']
+		const d = RC.den({ name: 'allow', allow: list })
+		list.push('fast-b') // sửa mảng gốc sau khi tạo den: không nới được den
+		const tryLoad = (den, name) => den.forage(name).then(() => 'tải', () => 'chặn')
+		eq(
+			[await tryLoad(d, 'item'), await tryLoad(d, 'den-a/item'), await tryLoad(d, 'fast-b'), await tryLoad(d, 'item2')],
+			['tải', 'tải', 'chặn', 'chặn']
+		)
+		sandbox.innerHTML = '<div id="box"></div>'
+		await d.drop('fast-b', 'box').catch(() => {})
+		eq(errors.length, 1)
+		eq(/allow/.test(errors[0]), true, 'báo rõ lý do')
+		// cách viết ngắn: RC.den('thư mục/', 'component')
+		const short = RC.den('den-a/*', 'fast-b')
+		eq([await tryLoad(short, 'den-a/item'), await tryLoad(short, 'fast-b'), await tryLoad(short, 'item')], ['tải', 'tải', 'chặn'])
+		// allow trong RC.configure áp dụng cho den mặc định
+		RC.configure({ allow: ['fast-b'] })
+		eq([await tryLoad(RC, 'fast-b'), await tryLoad(RC, 'item')], ['tải', 'chặn'])
+	})
+
+	await test('bảo mật: server chuyển hướng ra ngoài thư mục component thì chặn', async () => {
+		const realFetch = window.fetch
+		window.fetch = () => {
+			const response = new Response('<img src=x onerror="alert(1)">')
+			Object.defineProperty(response, 'url', { value: new URL('uploads/evil.html', document.baseURI).href })
+			return Promise.resolve(response)
+		}
+		RC.configure({ cache: false })
+		try {
+			eq(await RC.forage('item').then(() => 'tải', (e) => 'chặn: ' + /chuyển hướng/.test(e.message)), 'chặn: true')
+		} finally {
+			window.fetch = realFetch
+		}
+	})
+
 	await test('bảo mật: domain đã cấu hình thì được phép', async () => {
 		const realFetch = window.fetch
 		let asked
