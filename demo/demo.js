@@ -41,13 +41,7 @@
 	function updateStats() {
 		document.getElementById('pack-count').textContent =
 			document.querySelectorAll('#pack .card').length
-		let cached = 0
-		try {
-			cached = Object.keys(localStorage).filter(function (k) {
-				return k.indexOf(RC.config.cachePrefix) === 0
-			}).length
-		} catch (e) {}
-		document.getElementById('den-count').textContent = cached
+		document.getElementById('den-count').textContent = countDen('')
 	}
 
 	/**
@@ -92,6 +86,82 @@
 			RC.cleanDen()
 			updateStats()
 			track('clean-den', detail)
+		}
+	})
+
+	/* ------------------------------------------------------- Den thứ hai */
+
+	/** Hang riêng cho khung chat: thư mục riêng, cacheVersion riêng, dọn riêng. */
+	const chat = RC.den({ name: 'chat', componentPath: 'demo/chat/', cache: 'local', cacheVersion: '1' })
+
+	/** Kịch bản chém gió của bầy gấu mèo. */
+	const LINES = [
+		{ who: 'Bông', text: 'Ê Mochi, tối qua lục được gì ngon không?' },
+		{ who: 'Mochi', text: 'Nửa ổ bánh mì với một quả táo hơi dập.' },
+		{ who: 'Bông', text: 'Táo thì phải rửa thật kỹ rồi mới ăn nha.' },
+		{ who: 'Mochi', text: 'Biết rồi. Đeo mặt nạ thì cũng phải sạch sẽ chứ.' },
+		{ who: 'Khoai', text: 'Hai đứa nói nhỏ thôi, tui đang ngắm trăng.' },
+		{ who: 'Bông', text: 'Nghe nói bầy mình giờ có hang riêng để chém gió đó.' },
+		{ who: 'Mochi', text: 'Ừ, dọn hang này không đụng tới hang nuôi bên trên đâu.' },
+		{ who: 'Khoai', text: 'Vậy tối nay khỏi lo bị dọn nhầm. Ngủ thôi 💤' }
+	]
+
+	let said = 0
+
+	/**
+	 * Câu chém gió tiếp theo; Mochi ngồi bên phải, còn lại bên trái.
+	 * @returns {{who: string, text: string, side: string}}
+	 */
+	function nextLine() {
+		const line = LINES[said % LINES.length]
+		said++
+		return { who: line.who, text: line.text, side: line.who === 'Mochi' ? 'right' : 'left' }
+	}
+
+	/**
+	 * Đếm component đã cất trong 1 den.
+	 * Chỉ để minh hoạ: key cache có dạng tiền tố + tên den + '|' + ...
+	 * @param {string} name - tên den ('' là den mặc định)
+	 * @returns {number}
+	 */
+	function countDen(name) {
+		try {
+			return Object.keys(localStorage).filter(function (k) {
+				return k.indexOf(RC.config.cachePrefix + name + '|') === 0
+			}).length
+		} catch (e) {
+			return 0
+		}
+	}
+
+	/** Cập nhật số câu, số component trong hang chat và cuộn xuống câu mới nhất. */
+	function updateChat() {
+		const box = document.getElementById('chat')
+		document.getElementById('chat-count').textContent = box.children.length
+		document.getElementById('chat-den-count').textContent = countDen(chat.name)
+		box.scrollTop = box.scrollHeight
+		updateStats()
+	}
+
+	RC.trick({
+		'chat-say': function (detail) {
+			chat.drop('chat-line', 'chat', nextLine()).then(updateChat)
+			track('chat-say', detail)
+		},
+		'chat-burst': function (detail) {
+			// mảng: mỗi phần tử thành 1 câu, xếp chồng theo chiều dọc
+			chat.drop('chat-line', 'chat', [nextLine(), nextLine(), nextLine()]).then(updateChat)
+			track('chat-burst', detail)
+		},
+		'chat-restart': function (detail) {
+			said = 0
+			chat.swap('chat-line', 'chat', nextLine()).then(updateChat)
+			track('chat-restart', detail)
+		},
+		'chat-clean': function (detail) {
+			chat.cleanDen()
+			updateChat()
+			track('chat-clean', detail)
 		}
 	})
 
@@ -256,5 +326,6 @@
 	document.getElementById('version').textContent = RC.version
 
 	RC.swap('raccoon-card', 'pack', [nextRaccoon(), nextRaccoon(), nextRaccoon()]).then(updateStats)
+	chat.drop('chat-line', 'chat', [nextLine(), nextLine()]).then(updateChat)
 	loadReleases()
 })()

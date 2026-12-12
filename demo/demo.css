@@ -325,6 +325,79 @@ main {
 	color: var(--muted);
 }
 
+/* ---------- chém gió (den thứ hai) ---------- */
+.subhead {
+	margin: 2.5rem 0 0.5rem;
+	padding-top: 1.5rem;
+	border-top: 1px dashed var(--line);
+}
+
+.chat {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	max-width: 640px;
+	max-height: 360px;
+	min-height: 2rem;
+	margin: 0 0 1rem;
+	padding: 1rem;
+	overflow-y: auto;
+	list-style: none;
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	background: var(--surface);
+	box-shadow: var(--shadow);
+	scroll-behavior: smooth;
+}
+
+.chat__line {
+	display: flex;
+	align-items: flex-end;
+	gap: 0.5rem;
+	max-width: 85%;
+	animation: pop-in 0.2s ease-out;
+}
+
+.chat__line--right {
+	flex-direction: row-reverse;
+	align-self: flex-end;
+}
+
+.chat__avatar {
+	flex: none;
+	width: 2.25rem;
+	height: 2.25rem;
+	display: grid;
+	place-items: center;
+	border-radius: 50%;
+	background: var(--line);
+	font-size: 1.3rem;
+}
+
+.chat__bubble {
+	padding: 0.45rem 0.8rem;
+	border-radius: var(--radius) var(--radius) var(--radius) 4px;
+	background: var(--bg);
+	border: 1px solid var(--line);
+}
+
+.chat__line--right .chat__bubble {
+	border-radius: var(--radius) var(--radius) 4px var(--radius);
+	background: var(--accent);
+	border-color: var(--accent);
+	color: var(--accent-ink);
+}
+
+.chat__who {
+	display: block;
+	font-size: 0.78rem;
+	opacity: 0.75;
+}
+
+.chat__text {
+	margin: 0;
+}
+
 /* ---------- suy tư ---------- */
 .ponder {
 	display: flex;

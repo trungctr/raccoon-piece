@@ -394,7 +394,7 @@ Trang Phiên bản tự cập nhật theo `versions.json`, không cần sửa HT
 raccoon-piece.js          thư viện
 raccoon-piece.d.ts        kiểu TypeScript
 index.html                trang demo
-demo/                     Trick, giao diện và component của demo
+demo/                     Trick, giao diện và component của demo (den/ và chat/ là 2 hang)
 tests/                    bộ test (test.html, test.js, run.js)
 releases/                 các bản đã phát hành và versions.json
 tools/release.js          công cụ đóng gói phiên bản mới
