@@ -149,6 +149,35 @@
 		track('toggle-mask', detail)
 	})
 
+	/* ------------------------------------------------------------- Suy tư */
+
+	/** Những điều gấu mèo hay nghĩ. */
+	const THOUGHTS = [
+		'Hang nhỏ thôi, nhưng cái gì cần là có.',
+		'Vòng lặp à? JavaScript làm tốt việc đó lâu rồi.',
+		'Mỗi mánh khoé một việc. Mánh này hỏng, mánh khác vẫn chạy.',
+		'Rửa sạch dữ liệu trước khi ăn. Cẩn thận chẳng bao giờ thừa.',
+		'Không cần build. Thả file vào trang là chạy.',
+		'Đường cũ vẫn đi được: link phiên bản cũ không bao giờ đổi.',
+		'Muốn thêm router? Cứ dùng thư viện khác, mình đứng cạnh được.',
+		'Ít luật lệ thì ít thứ phải nhớ.'
+	]
+	let thoughtIndex = 0
+
+	RC.trick('ponder', function (detail, event) {
+		thoughtIndex = (thoughtIndex + 1) % THOUGHTS.length
+		const bubble = document.getElementById('ponder-bubble')
+		bubble.textContent = THOUGHTS[thoughtIndex]
+		bubble.classList.remove('pop')
+		void bubble.offsetWidth // khởi động lại animation
+		bubble.classList.add('pop')
+		const raccoon = event.target.closest('[data-rc-trick="ponder"]')
+		raccoon.classList.remove('wiggle')
+		void raccoon.offsetWidth
+		raccoon.classList.add('wiggle')
+		track('ponder', detail)
+	})
+
 	/* ----------------------------------------------------------- Phiên bản */
 
 	/** Chữ gốc của các nút "Chép", để trả lại sau khi hiện "Đã chép". */

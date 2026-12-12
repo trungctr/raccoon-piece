@@ -325,6 +325,106 @@ main {
 	color: var(--muted);
 }
 
+/* ---------- suy tư ---------- */
+.ponder {
+	display: flex;
+	align-items: center;
+	gap: 1.25rem;
+	margin: 1.5rem 0 0.25rem;
+}
+
+.ponder__raccoon {
+	flex: none;
+	width: 5rem;
+	height: 5rem;
+	display: grid;
+	place-items: center;
+	border-radius: 50%;
+	background: radial-gradient(circle at 50% 45%, var(--line) 55%, var(--fur) 56%);
+	font-size: 3rem;
+	cursor: pointer;
+	user-select: none;
+}
+
+.ponder__bubble {
+	position: relative;
+	margin: 0;
+	padding: 0.9rem 1.2rem;
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	background: var(--surface);
+	box-shadow: var(--shadow);
+	font-size: 1.1rem;
+	font-style: italic;
+}
+
+.ponder__bubble::before {
+	content: '';
+	position: absolute;
+	left: -9px;
+	top: 50%;
+	width: 16px;
+	height: 16px;
+	border-left: 1px solid var(--line);
+	border-bottom: 1px solid var(--line);
+	background: var(--surface);
+	transform: translateY(-50%) rotate(45deg);
+}
+
+.ponder__hint {
+	margin: 0.25rem 0 0 6.25rem;
+}
+
+.pop {
+	animation: pop-in 0.25s ease-out;
+}
+
+.thoughts {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+	gap: 1rem;
+	margin: 1.5rem 0 1rem;
+}
+
+.thought {
+	padding: 1rem 1.25rem;
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	background: var(--surface);
+	box-shadow: var(--shadow);
+}
+
+.thought h3 {
+	margin: 0 0 0.35rem;
+	font-size: 1.05rem;
+}
+
+.thought p {
+	margin: 0;
+	color: var(--muted);
+	font-size: 0.95rem;
+}
+
+.thought--not {
+	border-style: dashed;
+}
+
+@media (max-width: 560px) {
+	.ponder {
+		flex-direction: column;
+		text-align: center;
+	}
+
+	.ponder__bubble::before {
+		display: none;
+	}
+
+	.ponder__hint {
+		margin-left: 0;
+		text-align: center;
+	}
+}
+
 /* ---------- phiên bản ---------- */
 .latest {
 	margin: 1rem 0;

@@ -30,6 +30,18 @@ Thư viện front-end tí hon: tha component HTML về **hang**, để **bàn ch
 | Bảng gỡ lỗi | `mask` | Vệt mặt nạ quanh mắt |
 | Bật / tắt | `wake` / `sleep` | Thức dậy / đi ngủ |
 
+## Triết lý
+
+Raccoon Piece là **thư viện**, không phải framework. Nó làm vài việc nhỏ cho tốt rồi tránh đường cho bạn.
+
+1. **Nhỏ và đủ dùng.** Một file, không phụ thuộc, không cần build. Đọc hết mã nguồn trong một buổi chiều.
+2. **HTML là HTML, JS là JS.** Template chỉ có `{{khoá}}` và `{{{khoá}}}`. Vòng lặp, điều kiện, tính toán bạn viết bằng JavaScript bạn đã biết, không phải học thêm ngôn ngữ template nào.
+3. **Không bó buộc.** Không chiếm cả trang, không đặt luật về cấu trúc dự án. Dùng chung được với bất kỳ code nào, và có thể chỉ dùng Den hoặc chỉ dùng Paw.
+4. **An toàn mặc định.** Dữ liệu được mã hoá HTML, component chỉ tải từ domain được phép, Trick lỗi không kéo theo phần còn lại.
+5. **Không phá thứ đang chạy.** Link nhúng theo phiên bản không bao giờ đổi, tên cũ vẫn dùng được.
+
+**Những thứ Raccoon Piece sẽ không có:** vòng lặp hay điều kiện trong template, virtual DOM, quản lý state, router, bước build. Khi cần những thứ đó, hãy dùng JavaScript thuần hoặc một thư viện chuyên cho việc ấy; Raccoon Piece vẫn chạy cạnh chúng được.
+
 ## Cài đặt
 
 **Nhúng thẳng từ GitHub Pages (dễ nhất):** chọn phiên bản ở trang **[Phiên bản](https://trungctr.github.io/raccoon-piece/#releases)**, bấm *Chép thẻ nhúng* rồi dán vào trang.

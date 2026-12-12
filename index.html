@@ -42,6 +42,7 @@
 				<a class="btn" href="#den">Den</a>
 				<a class="btn" href="#paw">Paw</a>
 				<a class="btn" href="#mask">Mask</a>
+				<a class="btn" href="#ponder">Suy tư</a>
 				<a class="btn btn--ghost" href="#releases">Phiên bản</a>
 				<a class="btn btn--ghost" href="https://github.com/trungctr/raccoon-piece">GitHub</a>
 			</nav>
@@ -158,6 +159,64 @@ off() // gỡ Trick khi không cần nữa</code></pre>
 				<button class="btn" id="mask-toggle" data-rc-trick="toggle-mask" data-rc-about="Bật / tắt Mask">
 					🎭 Bật Mask
 				</button>
+			</section>
+
+			<!-- PONDER -->
+			<section class="section" id="ponder">
+				<h2>🤔 Gấu mèo suy tư</h2>
+				<p>
+					Raccoon Piece là <b>thư viện</b>, không phải framework. Nó làm vài việc nhỏ cho tốt rồi
+					tránh đường cho bạn. Đây là những điều gấu mèo nghĩ mỗi khi có ai đề nghị thêm tính năng.
+				</p>
+
+				<div class="ponder">
+					<div class="ponder__raccoon" data-rc-trick="ponder" data-rc-about="Hỏi gấu mèo đang nghĩ gì" title="Gấu mèo đang nghĩ gì?">
+						🦝
+					</div>
+					<blockquote class="ponder__bubble" id="ponder-bubble">
+						Hang nhỏ thôi, nhưng cái gì cần là có.
+					</blockquote>
+				</div>
+				<p class="muted ponder__hint">Bấm vào gấu mèo để nghe thêm một suy nghĩ.</p>
+
+				<div class="thoughts">
+					<article class="thought">
+						<h3>🍃 Nhỏ và đủ dùng</h3>
+						<p>Một file, không phụ thuộc, không cần build. Đọc hết mã nguồn trong một buổi chiều.</p>
+					</article>
+					<article class="thought">
+						<h3>🧺 HTML là HTML, JS là JS</h3>
+						<p>
+							Template chỉ có <code>{{khoá}}</code> và <code>{{{khoá}}}</code>. Vòng lặp, điều kiện bạn viết
+							bằng JavaScript bạn đã biết.
+						</p>
+					</article>
+					<article class="thought">
+						<h3>🌳 Không bó buộc</h3>
+						<p>
+							Không chiếm cả trang, không đặt luật cho dự án. Dùng chung với code nào cũng được, chỉ dùng
+							Den hay chỉ dùng Paw cũng được.
+						</p>
+					</article>
+					<article class="thought">
+						<h3>🛡️ An toàn mặc định</h3>
+						<p>
+							Dữ liệu được mã hoá HTML, component chỉ tải từ domain được phép, Trick lỗi không kéo theo phần
+							còn lại.
+						</p>
+					</article>
+					<article class="thought">
+						<h3>🔗 Không phá thứ đang chạy</h3>
+						<p>Link nhúng theo phiên bản không bao giờ đổi, tên cũ vẫn dùng được.</p>
+					</article>
+					<article class="thought thought--not">
+						<h3>🙅 Những thứ sẽ không có</h3>
+						<p>
+							Vòng lặp hay điều kiện trong template, virtual DOM, quản lý state, router, bước build. Cần thì
+							dùng thư viện chuyên cho việc đó, gấu mèo vẫn chạy cạnh được.
+						</p>
+					</article>
+				</div>
 			</section>
 
 			<!-- RELEASES -->
