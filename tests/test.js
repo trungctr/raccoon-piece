@@ -667,6 +667,87 @@
 		eq(errors, ['p-bad:hỏng', 'p-khong-co:RC_NO_TRICK'])
 	})
 
+	/* ------------------------------------------------------------ 3.1.0: đa ngữ */
+
+	const LANG = { langPath: 'fixtures/lang/', defaultLang: 'vi' }
+
+	await test('đa ngữ: drop dịch theo ngôn ngữ chỉ định, thiếu thì ngôn ngữ mặc định, rồi ghi chú', async () => {
+		const errors = []
+		RC.configure(Object.assign({}, LANG, { lang: 'en', onError: (e) => errors.push(e.code) }))
+		put('<div id="box"></div>')
+		await RC.drop('hello', 'box', { name: '<i>Bông</i>', comment: '_(0xb12,"x")' })
+		const q = (c) => sandbox.querySelector('.' + c)
+		eq([q('t').textContent, q('t').title], ['Save', 'Save post'])
+		eq([q('v').textContent, q('n').textContent], ['Chỉ có tiếng Việt', 'Ghi chú dự phòng'])
+		eq(q('g').textContent, 'Hello <i>Bông</i>, <b>welcome</b> {<i>Bông</i>}', 'bản dịch và dữ liệu đều là chữ')
+		eq(q('g').children.length, 0)
+		eq([q('u').getAttribute('href'), q('s').getAttribute('href')], ['#rc-blocked', '/en/about'])
+		eq(q('d').textContent, '_(0xb12,"x")', 'dữ liệu người dùng không bị dịch')
+		eq(errors.sort(), ['RC_NO_TRANSLATION', 'RC_UNSAFE_URL'])
+	})
+
+	await test('đa ngữ: RC._ trả về chữ thường, nhận cả số 0xb12 và chuỗi', async () => {
+		RC.configure(Object.assign({}, LANG, { lang: 'en' }))
+		await RC.ready()
+		eq([RC._(0xb12, 'Lưu'), RC._('0x0B12'), RC._(0xb15, 'ghi chú')], ['Save', 'Save', 'Chỉ có tiếng Việt'])
+		eq(RC._(0xb14, '', { name: '_(0xb12)' }), 'Hello _(0xb12), <b>welcome</b> {_(0xb12)}', 'dữ liệu không bị dịch')
+		RC.configure({ lang: 'vi' })
+		await RC.ready()
+		eq(RC._(0xb16), 'Dòng 1\nDòng 2')
+	})
+
+	await test('đa ngữ: RC.translate chỉ dịch giao diện, không dịch nội dung người dùng', async () => {
+		const errors = []
+		RC.configure(Object.assign({}, LANG, { lang: 'en', onError: (e) => errors.push(e.code) }))
+		put(
+			'<div id="ui" title="_(0xb13,\'t\')"><span class="a">_(0xb12,"Lưu")</span>' +
+				'<code class="c">_(0xb12,"Lưu")</code><div translate="no" class="no">_(0xb12,"Lưu")</div>' +
+				'<input class="i" value="_(0xb12,\'gõ\')" placeholder="_(0xb12,\'p\')">' +
+				'<input class="b" type="submit" value="_(0xb12,\'Gửi\')">' +
+				'<textarea class="ta" placeholder="_(0xb12,\'p\')">_(0xb12,"gõ")</textarea>' +
+				'<button class="o" onclick="_(0xb12,\'x\')">o</button><a class="u" href="_(0xb17,\'/a\')">u</a>' +
+				'<div class="ce" contenteditable>_(0xb12,"Lưu")</div><div id="later"></div><div id="dropped"></div></div>'
+		)
+		document.getElementById('later').innerHTML = '<span class="ugc">_(0xb12,"x")</span>'
+		await RC.drop('item', 'dropped', { v: '_(0xb12,"x")' })
+		await RC.translate('ui')
+		const q = (c) => sandbox.querySelector('.' + c)
+		eq(
+			[document.getElementById('ui').title, q('a').textContent, q('i').placeholder, q('b').value, q('ta').placeholder],
+			['Save post', 'Save', 'Save', 'Save', 'Save'],
+			'giao diện được dịch'
+		)
+		eq(
+			[q('c').textContent, q('no').textContent, q('i').getAttribute('value'), q('ta').value, q('o').getAttribute('onclick'), q('ce').textContent, q('ugc').textContent, document.getElementById('dropped').textContent.trim()],
+			['_(0xb12,"Lưu")', '_(0xb12,"Lưu")', "_(0xb12,'gõ')", '_(0xb12,"gõ")', "_(0xb12,'x')", '_(0xb12,"Lưu")', '_(0xb12,"x")', '_(0xb12,"x")'],
+			'nội dung người dùng và mã nguồn giữ nguyên'
+		)
+		eq([q('u').getAttribute('href'), errors], ['#rc-blocked', ['RC_UNSAFE_URL']])
+	})
+
+	await test('đa ngữ: mã ngôn ngữ lạ bị chặn, file thiếu không làm hỏng trang, chưa cấu hình thì hiện ghi chú', async () => {
+		const errors = []
+		RC.configure({ onError: (e) => errors.push(e.code) })
+		eq([RC.lang(), RC.wash('<b>_(0xb12,"Lưu")</b>'), errors], [null, '<b>Lưu</b>', []], 'chưa dùng đa ngữ')
+		RC.configure(LANG)
+		eq(RC.lang(), 'vi')
+		eq(RC.lang('en', false), 'en')
+		let code = ''
+		try {
+			RC.lang('../x', false)
+		} catch (e) {
+			code = e.code
+		}
+		eq(code, 'RC_BAD_LANG')
+		RC.configure({ lang: 'fr' })
+		await RC.ready()
+		await RC.ready()
+		eq(RC._(0xb12, 'ghi chú'), 'Lưu', 'thiếu file fr thì dùng vi')
+		RC.configure({ lang: '../../x' })
+		await RC.ready()
+		eq(errors, ['RC_HTTP', 'RC_BAD_LANG'], 'RC.lang() ném lỗi trực tiếp; file thiếu và mã lạ báo về onError')
+	})
+
 	/* ------------------------------------------------------------ Kết quả */
 
 	const failed = results.filter((r) => !r.ok)

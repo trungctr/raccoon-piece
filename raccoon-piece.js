@@ -1,5 +1,5 @@
 /*
- * RACCOON PIECE 🦝 v3.0.0
+ * RACCOON PIECE 🦝 v3.1.0
  * Thư viện front-end tí hon, không phụ thuộc thư viện khác, gồm 2 phần:
  *   1. Den (hang) - tha component HTML từ server về, cất vào hang (localStorage)
  *                   và "rửa" chúng cùng dữ liệu vào các chỗ {{biến}}
@@ -50,6 +50,12 @@
  *   // HTML do code của bạn tự chèn thì gọi RC.trust(node)
  *   RC.trust(toolbar)
  *
+ *   // đa ngữ: _(0xb12, "ghi chú") trong component / trang, bản dịch trong lang/<mã>.lang
+ *   RC.configure({ langPath: 'lang/', defaultLang: 'vi' })
+ *   RC.translate()          // dịch HTML gốc của trang; component thả bằng drop tự dịch
+ *   RC._(0xb12, 'Đã lưu')  // dịch trong JS
+ *   RC.lang('en')           // đổi ngôn ngữ (tải lại trang)
+ *
  *   // gọi Trick bằng code (ví dụ làm tool cho AI agent), xem danh sách Trick
  *   await RC.perform('openChat', { userId: '7' })
  *   RC.tricks() // ['openChat', ...]
@@ -68,7 +74,7 @@
 	// thư viện chỉ chạy trên trình duyệt
 	if (!window || !document) return
 
-	const VERSION = '3.0.0'
+	const VERSION = '3.1.0'
 
 	/* =====================================================================
 	 * CẤU HÌNH
@@ -106,6 +112,12 @@
 		// danh sách component / thư mục con được phép tải, ví dụ ['user-card', 'admin/']
 		// null = mọi component nằm trong componentPath; có danh sách thì ngoài danh sách đều bị chặn
 		allow: null,
+		// đa ngữ: thư mục chứa các file .lang (vi.lang, en.lang...)
+		langPath: 'lang/',
+		// ngôn ngữ chỉ định; null = lấy ?lang= trên URL, rồi lựa chọn đã lưu bằng RC.lang(), rồi defaultLang
+		lang: null,
+		// ngôn ngữ mặc định khi bản dịch thiếu; null = chưa dùng đa ngữ, _(id, "chữ") hiện đúng chữ ghi chú
+		defaultLang: null,
 		// nơi cất component đã tải:
 		//   'memory' = giữ trong bộ nhớ của trang, tải lại khi mở trang mới (trình duyệt tự cache theo HTTP)
 		//   'local'  = cất vào localStorage, dùng lại giữa các lần mở trang; nhớ đổi cacheVersion khi sửa component
@@ -568,6 +580,7 @@
 	 *     và được báo về onError (RC_UNSAFE_URL)
 	 *   - {{khoá}} trong thuộc tính on* (onclick...), trong giá trị không có dấu nháy, hoặc
 	 *     nằm trong thẻ nhưng ngoài giá trị thuộc tính: báo lỗi RC_UNSAFE_TEMPLATE
+	 * Các chỗ _(0xb12, "ghi chú") được đổi thành bản dịch (xem RC._), theo cùng các luật trên.
 	 * @param {string} template - chuỗi HTML chứa các {{khoá}}
 	 * @param {Object} [data] - dữ liệu đổ vào template
 	 * @param {boolean} [escape=config.escape] - true = mã hoá ký tự HTML trong {{khoá}}
@@ -579,9 +592,10 @@
 	 * @example RC.wash('<a href="{{u}}">', { u: 'javascript:alert(1)' }) // '<a href="#rc-blocked">'
 	 */
 	function wash(template, data, escape = config.escape) {
-		if (!data) return template
 		const html = String(template)
-		const holes = /\{\{\{([^{}]+)\}\}\}|\{\{([^{}]+)\}\}/g
+		if (!data && html.indexOf('_(') < 0) return template
+		const source = data || {}
+		const holes = /\{\{\{([^{}]+)\}\}\}|\{\{([^{}]+)\}\}|_\(\s*(0x[0-9a-fA-F]+)\s*(?:,\s*(?:"([^"]*)"|'([^']*)'))?\s*\)/g
 		let hole = holes.exec(html)
 		let out = ''
 		// trạng thái đọc HTML: text, comment, tag, beforeAttr, attrName, afterAttrName,
@@ -608,10 +622,27 @@
 
 		let i = 0
 		while (i < html.length) {
+			if (hole && hole.index === i && hole[3] !== undefined) {
+				// _(0xb12, "ghi chú"): đổi thành bản dịch, luôn là chữ thường (mã hoá HTML)
+				const id = hole[3]
+				if (/^(tag|beforeAttr|attrName|afterAttrName)$/.test(state)) {
+					unsafe(id, 'nằm trong thẻ nhưng ngoài giá trị thuộc tính; hãy đặt trong attr="..."')
+				}
+				if (state === 'beforeValue' || state === 'uq') unsafe(id, 'nằm trong giá trị thuộc tính không có dấu nháy')
+				if (/^(dq|sq)$/.test(state) && attr.indexOf('on') === 0) unsafe(id, 'nằm trong thuộc tính ' + attr)
+				if (/^(dq|sq)$/.test(state)) filled = true
+				const found = lookup(id)
+				const note = hole[4] !== undefined ? hole[4] : hole[5] !== undefined ? hole[5] : ''
+				if (found === null) missing(id)
+				out += fillText(found === null ? note : escapeHtml(found), source, true)
+				i += hole[0].length
+				hole = holes.exec(html)
+				continue
+			}
 			if (hole && hole.index === i) {
 				const raw = hole[1] !== undefined
 				const key = (raw ? hole[1] : hole[2]).trim()
-				const value = pick(data, key)
+				const value = pick(source, key)
 				if (value === MISSING) {
 					out += hole[0]
 				} else {
@@ -767,6 +798,14 @@
 				return template
 			})
 			.then(function (html) {
+				// component có chỗ cần dịch: chờ file ngôn ngữ tải xong
+				return html.indexOf('_(') >= 0
+					? ready().then(function () {
+							return html
+						})
+					: html
+			})
+			.then(function (html) {
 				const node = resolveNode(target)
 				if (!node) {
 					throw fail('RC_NO_TARGET', 'không tìm thấy node ' + target + ' cho component ' + name)
@@ -783,6 +822,7 @@
 				const box = document.createElement('template')
 				box.innerHTML = content
 				trust(box.content)
+				markSpoken(box.content)
 				insertAt(node, mode, box.content)
 				befriend(node)
 				log('drop:', name, '->', target)
@@ -936,6 +976,384 @@
 				cleanIn(own, name)
 			}
 		})
+	}
+
+	/* =====================================================================
+	 * ĐA NGỮ: _(0xb12, "ghi chú") VÀ FILE .lang
+	 * ===================================================================== */
+
+	/** Mã ngôn ngữ hợp lệ: vi, en, en-US, zh-Hant... */
+	const LANG_CODE = /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i
+
+	/** Key localStorage lưu ngôn ngữ người dùng chọn bằng RC.lang(). */
+	const LANG_KEY = 'rc-lang'
+
+	/** Các từ điển đã tải: URL file .lang -> Map(id -> bản dịch). */
+	const dictionaries = {}
+
+	/** Lần tải file ngôn ngữ đang dùng: { key, promise }. */
+	let speaking = null
+
+	/** Các mã đã báo thiếu bản dịch (mỗi mã báo 1 lần cho mỗi bộ ngôn ngữ). */
+	const silent = new Set()
+
+	/**
+	 * Chuẩn hoá mã nội dung: '0xB12', '0x0b12' và số 0xb12 đều thành '0xb12'.
+	 * @param {string|number} id
+	 * @returns {string}
+	 */
+	function normalizeId(id) {
+		if (typeof id === 'number') return '0x' + id.toString(16)
+		return String(id)
+			.trim()
+			.toLowerCase()
+			.replace(/^0x0+(?=[0-9a-f])/, '0x')
+	}
+
+	/**
+	 * Đọc nội dung file .lang: mỗi dòng "0xb12 = bản dịch"; dòng trống và dòng bắt đầu
+	 * bằng # được bỏ qua; \n trong bản dịch là xuống dòng, \\ là dấu \.
+	 * @param {string} text
+	 * @returns {Map<string, string>}
+	 */
+	function parseLang(text) {
+		const dict = new Map()
+		String(text)
+			.split(/\r?\n/)
+			.forEach(function (line) {
+				const m = /^\s*(0x[0-9a-f]+)\s*=\s?(.*)$/i.exec(line)
+				if (!m) return
+				const value = m[2].trim().replace(/\\(n|\\)/g, function (all, c) {
+					return c === 'n' ? '\n' : '\\'
+				})
+				dict.set(normalizeId(m[1]), value)
+			})
+		return dict
+	}
+
+	/**
+	 * Ngôn ngữ đang dùng: config.lang, nếu không có thì ?lang= trên URL, rồi lựa chọn
+	 * đã lưu bằng RC.lang(), cuối cùng là config.defaultLang.
+	 * @returns {?string}
+	 */
+	function currentLang() {
+		if (config.lang) return config.lang
+		let code = null
+		try {
+			code = new URLSearchParams(window.location.search).get('lang')
+		} catch (e) {}
+		if (!code) {
+			try {
+				code = window.localStorage.getItem(LANG_KEY)
+			} catch (e) {}
+		}
+		return code && LANG_CODE.test(code) ? code : config.defaultLang
+	}
+
+	/**
+	 * Các ngôn ngữ dùng để tra bản dịch, theo thứ tự ưu tiên.
+	 * @returns {string[]}
+	 */
+	function langList() {
+		const list = []
+		;[currentLang(), config.defaultLang].forEach(function (code) {
+			if (code && list.indexOf(code) < 0) list.push(code)
+		})
+		return list
+	}
+
+	/**
+	 * Địa chỉ file .lang của 1 ngôn ngữ, khoá trong thư mục config.langPath như component.
+	 * @param {string} code
+	 * @returns {string}
+	 * @throws {Error} RC_BAD_LANG khi mã ngôn ngữ không hợp lệ hoặc file nằm ngoài langPath
+	 */
+	function langUrl(code) {
+		if (typeof code !== 'string' || !LANG_CODE.test(code)) {
+			throw fail('RC_BAD_LANG', 'mã ngôn ngữ "' + code + '" không hợp lệ, đã chặn')
+		}
+		const base = denBase(null)
+		const root = new URL(config.langPath, base).href
+		const url = new URL(config.langPath + code + '.lang', base)
+		if (url.origin !== new URL(base).origin || url.href.indexOf(root) !== 0) {
+			throw fail('RC_BAD_LANG', 'file ngôn ngữ "' + code + '" nằm ngoài ' + root + ', đã chặn')
+		}
+		return url.href
+	}
+
+	/**
+	 * Tải 1 file .lang (mỗi file chỉ tải 1 lần). Lỗi được báo về onError và coi như
+	 * từ điển rỗng, để trang vẫn hiện chữ dự phòng thay vì hỏng.
+	 * @param {string} code
+	 * @returns {Promise<void>}
+	 */
+	function loadLang(code) {
+		let url
+		try {
+			url = langUrl(code)
+		} catch (error) {
+			report(error, { type: 'lang', name: String(code) })
+			return Promise.resolve()
+		}
+		if (dictionaries[url]) return Promise.resolve()
+		const root = new URL(config.langPath, denBase(null)).href
+		return fetchWithTimeout(url, config.timeout)
+			.then(function (response) {
+				if (!response.ok) {
+					const error = fail('RC_HTTP', 'không tải được file ngôn ngữ ' + code + ' (' + response.status + ')')
+					error.status = response.status
+					throw error
+				}
+				if (response.url && response.url.indexOf(root) !== 0) {
+					throw fail('RC_BAD_LANG', 'file ngôn ngữ ' + code + ' bị chuyển hướng tới ' + response.url + ', đã chặn')
+				}
+				return response.text()
+			})
+			.then(function (text) {
+				dictionaries[url] = parseLang(text)
+			})
+			.catch(function (error) {
+				dictionaries[url] = new Map()
+				report(error, { type: 'lang', name: code })
+			})
+	}
+
+	/**
+	 * Chờ các file ngôn ngữ đang dùng (ngôn ngữ chỉ định và ngôn ngữ mặc định) tải xong.
+	 * RC.drop / RC.swap / RC.translate tự chờ; chỉ cần gọi trước khi dùng RC._() lúc
+	 * trang vừa mở.
+	 * @returns {Promise<void>}
+	 * @example await RC.ready(); alert(RC._(0xb12, 'Đã lưu'))
+	 */
+	function ready() {
+		const list = langList()
+		const key = config.langPath + '|' + list.join('|')
+		if (!speaking || speaking.key !== key) {
+			speaking = {
+				key: key,
+				promise: Promise.all(list.map(loadLang)).then(function () {})
+			}
+		}
+		return speaking.promise
+	}
+
+	/**
+	 * Tra bản dịch của 1 mã theo thứ tự ngôn ngữ.
+	 * @param {string|number} id
+	 * @returns {?string} bản dịch, hoặc null nếu không có (hoặc file chưa tải xong)
+	 */
+	function lookup(id) {
+		const key = normalizeId(id)
+		const list = langList()
+		for (let i = 0; i < list.length; i++) {
+			let url
+			try {
+				url = langUrl(list[i])
+			} catch (e) {
+				continue
+			}
+			const dict = dictionaries[url]
+			if (dict && dict.has(key)) return dict.get(key)
+		}
+		return null
+	}
+
+	/**
+	 * Báo (1 lần) rằng 1 mã không có bản dịch nào và đang hiện chữ ghi chú.
+	 * Chỉ báo khi đã dùng đa ngữ (có ngôn ngữ) và file ngôn ngữ đã tải xong.
+	 * @param {string|number} id
+	 */
+	function missing(id) {
+		const list = langList()
+		if (!list.length || !speaking || speaking.key !== config.langPath + '|' + list.join('|')) return
+		const key = normalizeId(id) + '|' + list.join('|')
+		if (silent.has(key)) return
+		silent.add(key)
+		report(fail('RC_NO_TRANSLATION', 'mã ' + normalizeId(id) + ' chưa có bản dịch (' + list.join(', ') + '), đang hiện chữ ghi chú'), {
+			type: 'lang',
+			name: normalizeId(id)
+		})
+	}
+
+	/**
+	 * Đổ dữ liệu vào các {{khoá}} trong 1 đoạn chữ. {{{khoá}}} cũng chỉ được đổ như
+	 * {{khoá}}, để bản dịch không bao giờ chèn được HTML thô.
+	 * @param {string} text
+	 * @param {Object} [data]
+	 * @param {boolean} escaped - true = mã hoá HTML giá trị (khi kết quả là HTML)
+	 * @returns {string}
+	 */
+	function fillText(text, data, escaped) {
+		if (!data) return text
+		return text.replace(/\{\{([^{}]+)\}\}/g, function (match, key) {
+			const value = pick(data, key.trim())
+			if (value === MISSING) return match
+			const plain = value === null || value === undefined ? '' : String(value)
+			return escaped ? escapeHtml(plain) : plain
+		})
+	}
+
+	/** Chỗ cần dịch trong 1 đoạn chữ: _(0xb12, "ghi chú") hoặc _(0xb12, 'ghi chú') hoặc _(0xb12). */
+	const MARK = /_\(\s*(0x[0-9a-fA-F]+)\s*(?:,\s*(?:"([^"]*)"|'([^']*)'))?\s*\)/g
+
+	/**
+	 * Lấy chữ theo ngôn ngữ đang dùng: bản dịch của ngôn ngữ chỉ định, nếu thiếu thì của
+	 * ngôn ngữ mặc định, nếu vẫn thiếu thì chính chữ ghi chú. Kết quả là chữ thường
+	 * (không phải HTML): hãy chèn bằng textContent.
+	 * @param {string|number} id - mã nội dung, ví dụ 0xb12
+	 * @param {string} [note] - chữ ghi chú cho lập trình viên, dùng khi chưa có bản dịch
+	 * @param {Object} [data] - dữ liệu đổ vào các {{khoá}} trong bản dịch
+	 * @returns {string}
+	 * @example RC._(0xb12, 'Đã lưu')
+	 * @example RC._(0xb14, 'Xin chào {{name}}', { name: 'Bông' })
+	 */
+	function say(id, note, data) {
+		const found = lookup(id)
+		if (found === null) missing(id)
+		return fillText(found === null ? (note === undefined ? '' : String(note)) : found, data, false)
+	}
+
+	/**
+	 * Dịch các chỗ _(id, "ghi chú") trong 1 đoạn chữ thường.
+	 * @param {string} text
+	 * @param {Object} [data]
+	 * @returns {string}
+	 */
+	function sayAll(text, data) {
+		return text.replace(new RegExp(MARK.source, 'g'), function (all, id, dq, sq) {
+			return say(id, dq !== undefined ? dq : sq !== undefined ? sq : '', data)
+		})
+	}
+
+	/** Thẻ không dịch phần bên trong: mã nguồn, nội dung đặc biệt, nội dung người dùng gõ trong textarea. */
+	const NO_TRANSLATE = /^(SCRIPT|STYLE|CODE|PRE|TEXTAREA|NOSCRIPT|TEMPLATE)$/
+
+	/** Thuộc tính được dịch trong HTML của trang (ngoài thuộc tính URL được kiểm tra riêng). */
+	const TEXT_ATTRS = /^(title|alt|placeholder|label|aria-label|aria-description|aria-placeholder|aria-roledescription|aria-valuetext|data-rc-about)$/
+
+	/**
+	 * Các node do RC.drop / RC.swap tạo ra: đã được dịch lúc thả, và có thể chứa dữ liệu
+	 * người dùng ({{khoá}}), nên RC.translate() không bao giờ dịch lại.
+	 */
+	const spoken = new WeakSet()
+
+	/**
+	 * Đánh dấu mọi node (cả node chữ) trong 1 fragment là do RC.drop tạo ra.
+	 * @param {Node} root
+	 */
+	function markSpoken(root) {
+		const walker = document.createTreeWalker(root, 0xffffffff)
+		let n = walker.nextNode()
+		while (n) {
+			spoken.add(n)
+			n = walker.nextNode()
+		}
+	}
+
+	/**
+	 * Phần tử có phải phần giao diện được phép dịch không: đáng tin, không do RC.drop
+	 * tạo ra, không phải ô nhập liệu / vùng soạn thảo, không có translate="no".
+	 * @param {Element} el
+	 * @returns {boolean}
+	 */
+	function translatable(el) {
+		if (spoken.has(el) || !isTrusted(el) || el.getAttribute('translate') === 'no') return false
+		if (el.isContentEditable || el.hasAttribute('contenteditable')) return false
+		return true
+	}
+
+	/**
+	 * Dịch các chỗ _(id, "ghi chú") có sẵn trong HTML của trang (chữ và thuộc tính).
+	 * Chỉ dịch giao diện, không dịch nội dung người dùng: bỏ qua phần tử chưa tin cậy
+	 * (HTML chèn vào sau), phần tử do RC.drop tạo ra (đã dịch lúc thả, có thể chứa dữ liệu
+	 * người dùng), ô nhập liệu (input, textarea, select, contenteditable), <code>, <pre>,
+	 * <script>, <style> và phần tử có translate="no". Nội dung người dùng có sẵn trong
+	 * HTML gốc do server chèn thì hãy bọc bằng translate="no".
+	 * Chỉ đổi chữ, không tạo thẻ mới. Thuộc tính on*, style... không được dịch; thuộc tính
+	 * URL chỉ nhận URL an toàn; value chỉ dịch ở nút (button, submit, reset).
+	 * Dịch toàn trang thì thẻ <html> nhận lang.
+	 * Mỗi chỗ chỉ dịch 1 lần; đổi ngôn ngữ bằng RC.lang() (tải lại trang).
+	 * Component thả bằng RC.drop / RC.swap được dịch tự động, không cần gọi hàm này.
+	 * @param {Element|string} [node=document.documentElement] - vùng cần dịch, hoặc id
+	 * @param {Object} [data] - dữ liệu đổ vào các {{khoá}} trong bản dịch
+	 * @returns {Promise<Element>} vùng đã dịch
+	 * @example RC.configure({ defaultLang: 'vi', langPath: 'lang/' }); RC.translate()
+	 */
+	function translate(node, data) {
+		const root = typeof node === 'string' ? document.getElementById(node) : node || document.documentElement
+		return ready().then(function () {
+			if (!root) throw fail('RC_NO_TARGET', 'không tìm thấy node ' + node + ' để dịch')
+			const visit = function (n) {
+				if (n.nodeType === 3) {
+					if (!spoken.has(n) && n.data.indexOf('_(') >= 0) n.data = sayAll(n.data, data)
+					return
+				}
+				if (n.nodeType !== 1 && n.nodeType !== 11) return
+				if (n.nodeType === 1) {
+					if (!translatable(n)) return
+					const button = n.tagName === 'INPUT' && /^(button|submit|reset)$/i.test(n.type)
+					Array.prototype.slice.call(n.attributes).forEach(function (a) {
+						if (a.value.indexOf('_(') < 0) return
+						const name = a.name.toLowerCase()
+						if (TEXT_ATTRS.test(name) || (button && name === 'value')) {
+							n.setAttribute(a.name, sayAll(a.value, data))
+						} else if (URL_ATTRS.test(name)) {
+							const url = sayAll(a.value, data)
+							if (safeUrl(escapeHtml(url))) {
+								n.setAttribute(a.name, url)
+							} else {
+								report(fail('RC_UNSAFE_URL', name + '="' + url + '" không an toàn, đã thay bằng #rc-blocked'), { type: 'lang', name: name })
+								n.setAttribute(a.name, '#rc-blocked')
+							}
+						}
+					})
+				}
+				if (n.nodeType === 1 && NO_TRANSLATE.test(n.tagName)) return
+				Array.prototype.slice.call(n.childNodes).forEach(visit)
+			}
+			visit(root)
+			if (root === document.documentElement && langList()[0]) root.setAttribute('lang', langList()[0])
+			return root
+		})
+	}
+
+	/**
+	 * Xem hoặc đổi ngôn ngữ. Đổi ngôn ngữ = lưu lựa chọn (localStorage) rồi tải lại trang,
+	 * để mọi chỗ trên trang hiện cùng 1 ngôn ngữ.
+	 * @param {string} [code] - mã ngôn ngữ, ví dụ 'en'; bỏ trống để xem ngôn ngữ đang dùng
+	 * @param {boolean} [reload=true] - false = chỉ lưu lựa chọn, không tải lại (cho SPA:
+	 *   các lần drop / swap sau sẽ dùng ngôn ngữ mới, chỗ đã dịch thì giữ nguyên)
+	 * @returns {?string} ngôn ngữ đang dùng
+	 * @throws {Error} RC_BAD_LANG khi mã ngôn ngữ không hợp lệ
+	 * @example RC.lang()      // 'vi'
+	 * @example RC.lang('en')  // chuyển sang tiếng Anh
+	 */
+	function lang(code, reload) {
+		if (code === undefined) return currentLang()
+		if (typeof code !== 'string' || !LANG_CODE.test(code)) {
+			throw fail('RC_BAD_LANG', 'mã ngôn ngữ "' + code + '" không hợp lệ')
+		}
+		try {
+			window.localStorage.setItem(LANG_KEY, code)
+		} catch (e) {}
+		if (reload !== false) {
+			const url = new URL(window.location.href)
+			if (url.searchParams.has('lang')) {
+				url.searchParams.set('lang', code)
+				window.location.href = url.href
+			} else {
+				window.location.reload()
+			}
+		} else {
+			try {
+				const url = new URL(window.location.href)
+				if (url.searchParams.has('lang')) {
+					url.searchParams.set('lang', code)
+					window.history.replaceState(window.history.state, '', url.href)
+				}
+			} catch (e) {}
+		}
+		return currentLang()
 	}
 
 	/* =====================================================================
@@ -1512,6 +1930,12 @@
 		swap: swap,
 		cleanDen: cleanDen,
 		den: den,
+
+		// Đa ngữ
+		_: say,
+		translate: translate,
+		lang: lang,
+		ready: ready,
 
 		// Paw
 		trick: trick,

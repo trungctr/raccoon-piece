@@ -1,0 +1,9 @@
+# English
+0x101 = 🌐 Multilingual: one page, many languages
+0x102 = Interface text is written as _(id, "note") right in the HTML and components. Translations live in demo/lang/vi.lang and demo/lang/en.lang. Switching language reloads the page in the new language, while user input stays untouched.
+0x103 = Current language:
+0x104 = Switch to Vietnamese
+0x105 = Switch to English
+0x110 = Hi, I'm {{name}}!
+0x111 = The pack has {{count}} raccoons. This card is the greeting.html component, translated as it is dropped.
+0x112 = Poke the raccoon

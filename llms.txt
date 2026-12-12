@@ -34,6 +34,24 @@ Template syntax (no loops, no conditions):
 
 Component names must match /^[\w-][\w.-]*(\/[\w-][\w.-]*)*$/ (no '..', no leading '/', no '?', '#', '%', '\\', ':'). The final URL must stay inside componentPath on the allowed origin (also after redirects). Optional `allow` list: ['user-card', 'admin/'] (entry ending with '/' or '/*' = whole folder). There is no switch to turn these checks off.
 
+## i18n (3.1+): UI text only
+
+Write translatable UI text as `_(0xb12,"developer note")` (or single quotes inside attributes: title="_(0xb13,'note')"). The id is hex, case-insensitive. The note is never shown unless no translation exists. Translations: `<langPath><code>.lang`, one `0xb12 = text` per line, # comments, \n for newline, {{key}} allowed.
+
+```js
+RC.configure({ langPath: 'lang/', defaultLang: 'vi' })
+RC.translate(node?, data?) // Promise: translate markers already in the page HTML (UI only)
+RC._(0xb12, 'note', data?)  // string (plain text) in JS; await RC.ready() first at startup
+RC.lang()                  // current language; RC.lang('en') saves and reloads; RC.lang('en', false) saves only
+RC.ready()                 // Promise: language files loaded (drop / swap / translate wait for it)
+```
+
+- Lookup: current language, then defaultLang, then the note (reported as RC_NO_TRANSLATION). Current language: config.lang, then ?lang=, then the saved choice, then defaultLang. defaultLang null = i18n off, notes shown silently.
+- Components are translated by wash when dropped. Translations are always plain text (HTML-escaped, no {{{ }}}), URL attributes get the URL check.
+- User content is never translated: data in {{key}}, HTML inserted later (untrusted), HTML created by RC.drop, input values, textarea content, contenteditable, <code>, <pre>, <script>, <style>, and translate="no" are skipped by RC.translate. translate only touches text attributes (title, alt, placeholder, aria-*, label, data-rc-about, value of buttons) and URL attributes (checked), never on* or style.
+- Language codes must match /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i and files stay inside langPath (RC_BAD_LANG).
+- Tool: `node tools/lang.js --lang lang/ [paths] [--strict]` lists missing, unused, duplicate ids and bad lines.
+
 ## Paw: actions
 
 ```html
@@ -65,13 +83,13 @@ const tools = RC.tricks().map((name) => ({ name, run: (args) => RC.perform(name,
 
 ## Errors
 
-Every error from a Trick, Instinct, drop or wash is isolated and sent to `config.onError(error, info)`; info = { type: 'trick' | 'instinct' | 'den' | 'wash', name, target?, den?, detail?, event? }. Library errors have `error.code`:
+Every error from a Trick, Instinct, drop or wash is isolated and sent to `config.onError(error, info)`; info = { type: 'trick' | 'instinct' | 'den' | 'wash' | 'lang', name, target?, den?, detail?, event? }. Library errors have `error.code`:
 
-RC_NAME_BLOCKED, RC_NOT_ALLOWED, RC_OUT_OF_DOMAIN, RC_OUT_OF_PATH, RC_HTTP (error.status), RC_TIMEOUT, RC_NO_TARGET, RC_BAD_MODE, RC_UNSAFE_URL, RC_UNSAFE_TEMPLATE, RC_UNTRUSTED, RC_NO_TRICK.
+RC_NAME_BLOCKED, RC_NOT_ALLOWED, RC_OUT_OF_DOMAIN, RC_OUT_OF_PATH, RC_HTTP (error.status), RC_TIMEOUT, RC_NO_TARGET, RC_BAD_MODE, RC_UNSAFE_URL, RC_UNSAFE_TEMPLATE, RC_UNTRUSTED, RC_NO_TRICK, RC_NO_TRANSLATION, RC_BAD_LANG.
 
 ## Config (RC.configure(options))
 
-componentPath 'components/', domain null, allow null, cache 'memory' | 'local' | false, cacheVersion '', cachePrefix 'rc-den:', minifyComponent false, escape true, timeout 10000, trigger 'click', trickAttribute 'data-rc-trick', aboutAttribute 'data-rc-about', defaultDetails [], keyboard true, mask false, maskNodeId 'rc-mask', log false, onError console.error.
+componentPath 'components/', domain null, allow null, langPath 'lang/', lang null, defaultLang null, cache 'memory' | 'local' | false, cacheVersion '', cachePrefix 'rc-den:', minifyComponent false, escape true, timeout 10000, trigger 'click', trickAttribute 'data-rc-trick', aboutAttribute 'data-rc-about', defaultDetails [], keyboard true, mask false, maskNodeId 'rc-mask', log false, onError console.error.
 
 ## Other
 

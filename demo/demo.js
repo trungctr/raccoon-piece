@@ -9,7 +9,9 @@
 	RC.configure({
 		componentPath: 'demo/den/', // component của demo nằm trong demo/den/
 		cache: 'local', // cất component vào localStorage để thấy "hang" hoạt động
-		cacheVersion: '2', // tăng số này mỗi khi sửa file trong demo/den/
+		cacheVersion: '3', // tăng số này mỗi khi sửa file trong demo/den/
+		langPath: 'demo/lang/', // bản dịch: demo/lang/vi.lang, demo/lang/en.lang
+		defaultLang: 'vi'
 	})
 
 	/** Danh sách gấu mèo để nhận nuôi. */
@@ -327,11 +329,30 @@
 			})
 	}
 
+	/* ---------------------------------------------------------------- Đa ngữ */
+
+	RC.trick('speak', function (detail) {
+		track('speak', detail)
+		RC.lang(detail.lang) // lưu lựa chọn rồi tải lại trang bằng ngôn ngữ mới
+	})
+
+	/** Dịch phần đa ngữ của trang và thả thẻ chào bằng ngôn ngữ đang dùng. */
+	function speakUp() {
+		const current = RC.lang()
+		document.getElementById('current-lang').textContent = current === 'en' ? 'English' : 'Tiếng Việt'
+		document.querySelectorAll('[data-rc-trick="speak"]').forEach(function (button) {
+			button.setAttribute('aria-pressed', String(button.getAttribute('data-lang') === current))
+		})
+		RC.translate('lang')
+		RC.swap('greeting', 'greeting', { name: 'Bông', count: adopted })
+	}
+
 	/* --------------------------------------------------------------- Khởi động */
 
 	document.getElementById('version').textContent = RC.version
 
 	RC.swap('raccoon-card', 'pack', [nextRaccoon(), nextRaccoon(), nextRaccoon()]).then(updateStats)
 	chat.drop('chat-line', 'chat', [nextLine(), nextLine()]).then(updateChat)
+	speakUp()
 	loadReleases()
 })()

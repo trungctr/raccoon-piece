@@ -1,4 +1,4 @@
-// Kiểu TypeScript cho Raccoon Piece 3.0.0
+// Kiểu TypeScript cho Raccoon Piece 3.1.0
 // Dùng được cả khi nhúng bằng <script> (biến global RC) lẫn khi import qua bundler.
 
 declare const RC: RC.API
@@ -33,6 +33,8 @@ declare namespace RC {
 		| 'RC_UNSAFE_TEMPLATE'
 		| 'RC_UNTRUSTED'
 		| 'RC_NO_TRICK'
+		| 'RC_NO_TRANSLATION'
+		| 'RC_BAD_LANG'
 
 	/** Lỗi do thư viện tạo ra. */
 	interface RCError extends Error {
@@ -43,7 +45,7 @@ declare namespace RC {
 
 	/** Thông tin đi kèm mỗi lỗi gửi về onError. */
 	interface ErrorInfo {
-		type: 'trick' | 'instinct' | 'den' | 'wash'
+		type: 'trick' | 'instinct' | 'den' | 'wash' | 'lang'
 		name: string
 		target?: string | Element
 		/** Tên den (khi lỗi xảy ra trong 1 den tạo bằng RC.den). */
@@ -58,6 +60,12 @@ declare namespace RC {
 		componentPath: string
 		/** Component / thư mục con được phép, ví dụ ['user-card', 'admin/']; null = mọi component trong componentPath. */
 		allow: string[] | null
+		/** Thư mục chứa file .lang. */
+		langPath: string
+		/** Ép 1 ngôn ngữ; null = theo ?lang=, lựa chọn đã lưu, rồi defaultLang. */
+		lang: string | null
+		/** Ngôn ngữ mặc định; null = chưa dùng đa ngữ. */
+		defaultLang: string | null
 		/** 'memory' (mặc định), 'local' (localStorage) hoặc false. true = 'local'. */
 		cache: 'memory' | 'local' | boolean
 		cacheVersion: string
@@ -120,6 +128,18 @@ declare namespace RC {
 		swap(name: string, target: Target, data?: Data | Data[], mode?: InsertPosition): Promise<Element>
 		/** Bỏ 1 component khỏi den mặc định; bỏ trống để dọn hang của mọi den. */
 		cleanDen(name?: string): void
+		// Đa ngữ
+		/** Chữ giao diện theo ngôn ngữ đang dùng (chữ thường, không phải HTML). */
+		_(id: number | string, note?: string, data?: Data): string
+		/** Dịch các chỗ _(id, "ghi chú") trong HTML gốc của trang; chỉ dịch giao diện. */
+		translate(node?: Element | string, data?: Data): Promise<Element>
+		/** Ngôn ngữ đang dùng. */
+		lang(): string | null
+		/** Đổi ngôn ngữ: lưu lựa chọn rồi tải lại trang (reload = false: chỉ lưu). */
+		lang(code: string, reload?: boolean): string | null
+		/** Chờ file ngôn ngữ tải xong. */
+		ready(): Promise<void>
+
 		/** Tạo 1 hang riêng cho 1 khu vực của trang. */
 		den(options?: DenOptions): Den
 		/** Tạo 1 hang chỉ tải được các thư mục / component được liệt kê: RC.den('admin/', 'shared/button'). */

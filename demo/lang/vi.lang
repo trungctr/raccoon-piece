@@ -1,0 +1,9 @@
+# Tiếng Việt (ngôn ngữ mặc định của demo)
+0x101 = 🌐 Đa ngữ: một trang, nhiều ngôn ngữ
+0x102 = Chữ giao diện được viết dạng _(mã, "ghi chú") ngay trong HTML và component. Bản dịch nằm trong demo/lang/vi.lang, demo/lang/en.lang. Đổi ngôn ngữ là tải lại trang với ngôn ngữ mới, còn nội dung người dùng nhập thì giữ nguyên.
+0x103 = Ngôn ngữ đang dùng:
+0x104 = Đổi sang tiếng Việt
+0x105 = Đổi sang tiếng Anh
+0x110 = Xin chào, mình là {{name}}!
+0x111 = Bầy đang có {{count}} bạn gấu mèo. Thẻ này là component greeting.html, được dịch ngay lúc thả.
+0x112 = Chọc gấu mèo

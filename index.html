@@ -42,6 +42,7 @@
 				<a class="btn" href="#den">Den</a>
 				<a class="btn" href="#paw">Paw</a>
 				<a class="btn" href="#mask">Mask</a>
+				<a class="btn" href="#lang">Đa ngữ</a>
 				<a class="btn" href="#ponder">Suy tư</a>
 				<a class="btn btn--ghost" href="#releases">Phiên bản</a>
 				<a class="btn btn--ghost" href="https://github.com/trungctr/raccoon-piece">GitHub</a>
@@ -209,6 +210,37 @@ off() // gỡ Trick khi không cần nữa</code></pre>
 				<button class="btn" id="mask-toggle" data-rc-trick="toggle-mask" data-rc-about="Bật / tắt Mask">
 					🎭 Bật Mask
 				</button>
+			</section>
+
+			<!-- ĐA NGỮ -->
+			<section class="section" id="lang">
+				<h2>_(0x101,"🌐 Đa ngữ: một trang, nhiều ngôn ngữ")</h2>
+				<p>_(0x102,"Giới thiệu cách viết _(mã, ghi chú) và file .lang")</p>
+
+				<div class="toolbar">
+					<button class="btn" data-rc-trick="speak" data-lang="vi" data-rc-about="_(0x104,'Đổi sang tiếng Việt')">
+						Tiếng Việt
+					</button>
+					<button class="btn" data-rc-trick="speak" data-lang="en" data-rc-about="_(0x105,'Đổi sang tiếng Anh')">
+						English
+					</button>
+				</div>
+				<p class="stats">_(0x103,"Ngôn ngữ đang dùng:") <b id="current-lang">-</b></p>
+
+				<div id="greeting"></div>
+
+				<pre class="code"><code>&lt;!-- trong HTML / component: chữ trong ngoặc chỉ là ghi chú cho lập trình viên --&gt;
+&lt;h3&gt;_(0x110,"Xin chào, mình là {{name}}!")&lt;/h3&gt;
+&lt;button title="_(0x112,'Chọc gấu mèo')"&gt;...&lt;/button&gt;
+
+# demo/lang/en.lang
+0x110 = Hi, I'm {{name}}!
+
+RC.configure({ langPath: 'demo/lang/', defaultLang: 'vi' })
+RC.translate('lang')                     // dịch HTML gốc của trang
+RC.drop('greeting', 'greeting', data)    // component tự dịch khi thả
+RC._(0x112, 'Chọc gấu mèo')              // dịch trong JS
+RC.lang('en')                            // đổi ngôn ngữ (tải lại trang)</code></pre>
 			</section>
 
 			<!-- PONDER -->

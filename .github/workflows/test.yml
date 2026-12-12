@@ -13,3 +13,5 @@ jobs:
         with:
           node-version: 20
       - run: node tests/run.js
+      - name: Kiểm tra bản dịch của demo
+        run: node tools/lang.js --lang demo/lang --strict demo index.html

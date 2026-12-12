@@ -398,6 +398,47 @@ main {
 	margin: 0;
 }
 
+/* ---------- đa ngữ ---------- */
+.greet {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+	max-width: 640px;
+	margin: 0 0 1rem;
+	padding: 1rem 1.25rem;
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	background: var(--surface);
+	box-shadow: var(--shadow);
+	animation: pop-in 0.25s ease-out;
+}
+
+.greet__face {
+	flex: none;
+	width: 3.5rem;
+	height: 3.5rem;
+	display: grid;
+	place-items: center;
+	border-radius: 50%;
+	background: var(--line);
+	font-size: 2rem;
+	cursor: pointer;
+}
+
+.greet__body h3 {
+	margin: 0 0 0.25rem;
+}
+
+.greet__body p {
+	margin: 0;
+	color: var(--muted);
+}
+
+[data-rc-trick='speak'][aria-pressed='true'] {
+	outline: 3px solid var(--fur);
+	outline-offset: 2px;
+}
+
 /* ---------- suy tư ---------- */
 .ponder {
 	display: flex;

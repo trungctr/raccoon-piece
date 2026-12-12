@@ -47,10 +47,10 @@ Raccoon Piece là **thư viện**, không phải framework. Nó làm vài việc
 **Nhúng thẳng từ GitHub Pages (dễ nhất):** chọn phiên bản ở trang **[Phiên bản](https://trungctr.github.io/raccoon-piece/#releases)**, bấm *Chép thẻ nhúng* rồi dán vào trang.
 
 <!-- embed:start -->
-Bản mới nhất v3.0.0:
+Bản mới nhất v3.1.0:
 
 ```html
-<script src="https://trungctr.github.io/raccoon-piece/releases/3.0.0/raccoon-piece.js" integrity="sha384-Z6SchIgOrfBmGhXEGFJuJCoZt5rg+UemFcZi41/GrqDqw5I/p5JXB5cYZ3TFYAPg" crossorigin="anonymous"></script>
+<script src="https://trungctr.github.io/raccoon-piece/releases/3.1.0/raccoon-piece.js" integrity="sha384-uMbch1xau/YSwXiDW6WyiROFHvovC00RDxo9YgPsa65Iu73eef8jfOWJ1KObWrvi" crossorigin="anonymous"></script>
 ```
 <!-- embed:end -->
 
@@ -69,7 +69,7 @@ Danh sách phiên bản kèm mã `sha384` cũng có dạng JSON tại [`releases
 **Dùng với bundler** (Vite, webpack...): cài từ GitHub theo phiên bản rồi import. Gói có sẵn kiểu TypeScript.
 
 ```bash
-npm install github:trungctr/raccoon-piece#v3.0.0
+npm install github:trungctr/raccoon-piece#v3.1.0
 ```
 
 ```js
@@ -234,6 +234,62 @@ const offAdmin = RC.trick({
 offAdmin() // rời khu admin: gỡ cả nhóm Trick, hoặc RC.forget('admin:save') gỡ từng cái
 ```
 
+## Đa ngữ: một trang, nhiều ngôn ngữ
+
+Từ bản **3.1.0**, viết giao diện một lần cho mọi ngôn ngữ. Chỗ cần dịch viết dạng `_(mã, "ghi chú")`:
+
+```html
+<button data-rc-trick="save" title="_(0xb13,'Lưu bài viết')">_(0xb12,"Lưu")</button>
+<p>_(0xb14,"Xin chào {{name}}, bạn có {{count}} tin mới")</p>
+```
+
+- `0xb12` là **mã nội dung**, không phân biệt hoa thường (`0xB12`, `0x0b12` cũng là một).
+- Chữ trong ngoặc chỉ là **ghi chú cho lập trình viên**, viết bằng ngôn ngữ nào cũng được. Chữ này chỉ hiện ra khi không ngôn ngữ nào có bản dịch.
+- Trong thuộc tính, dùng nháy ngược với nháy của thuộc tính: `title="_(0xb13,'...')"`.
+
+Bản dịch nằm trong file `<mã ngôn ngữ>.lang`, mỗi dòng một câu:
+
+```text
+# lang/en.lang
+0xb12 = Save
+0xb13 = Save post
+0xb14 = Hello {{name}}, you have {{count}} new messages
+```
+
+```js
+RC.configure({ langPath: 'lang/', defaultLang: 'vi' })
+
+RC.translate()                         // dịch các chỗ _() có sẵn trong HTML gốc của trang
+RC.drop('inbox', 'main', { name, count }) // component tự dịch khi thả
+RC._(0xb12, 'Lưu')                     // dịch trong JS (trả về chữ thường)
+RC.lang()                              // 'vi': ngôn ngữ đang dùng
+RC.lang('en')                          // lưu lựa chọn rồi tải lại trang bằng tiếng Anh
+```
+
+**Chọn chữ nào:** bản dịch của ngôn ngữ đang dùng, nếu thiếu thì của `defaultLang`, nếu vẫn thiếu thì hiện chữ ghi chú và báo `RC_NO_TRANSLATION` về `onError`. Ngôn ngữ đang dùng lấy theo thứ tự: `config.lang`, rồi `?lang=en` trên URL, rồi lựa chọn đã lưu bằng `RC.lang()`, cuối cùng là `defaultLang`. Chưa đặt `defaultLang` nghĩa là chưa dùng đa ngữ: các chỗ `_()` hiện đúng chữ ghi chú và không báo lỗi gì.
+
+**Chỉ dịch giao diện, không dịch nội dung người dùng:**
+
+- Dữ liệu đổ vào `{{khoá}}` không bao giờ bị dịch, kể cả khi người dùng gõ `_(0xb12,"...")`.
+- `RC.translate()` bỏ qua: HTML chèn vào sau (chưa tin cậy), HTML do `RC.drop` tạo ra (đã dịch lúc thả), ô nhập liệu (`value` của `input`, nội dung `textarea`, `contenteditable`), `<code>`, `<pre>`, `<script>`, `<style>`, và phần tử có `translate="no"`.
+- Nội dung người dùng mà server chèn sẵn vào HTML gốc thì hãy bọc bằng `translate="no"`. Đây là thuộc tính chuẩn của HTML, các công cụ dịch của trình duyệt cũng tôn trọng nó.
+
+**An ninh:**
+
+- Bản dịch luôn là chữ thường: được mã hoá HTML, không nhận `{{{ }}}`.
+- Trong thuộc tính URL, bản dịch chỉ nhận URL an toàn.
+- `RC.translate()` chỉ dịch các thuộc tính chữ (`title`, `alt`, `placeholder`, `aria-label`..., `value` của nút) và thuộc tính URL; không bao giờ dịch `on*` hay `style`.
+- File `.lang` bị khoá trong `langPath`, mã ngôn ngữ lạ (`?lang=../x`) bị chặn (`RC_BAD_LANG`).
+
+**Đổi ngôn ngữ** bằng cách tải lại trang, để mọi chỗ hiện cùng một ngôn ngữ. Với ứng dụng một trang, `RC.lang('en', false)` chỉ lưu lựa chọn: các lần `drop` / `swap` sau dùng ngôn ngữ mới, chỗ đã dịch giữ nguyên. Trang cần SEO hoặc không muốn thấy chữ `_()` thoáng hiện lúc JS chưa chạy thì nên đặt nội dung trong component.
+
+**Kiểm tra bản dịch:** `tools/lang.js` quét `.html` / `.js`, so với từng file `.lang`, rồi liệt kê mã còn thiếu bản dịch, mã thừa, mã trùng, dòng sai và mã dùng với ghi chú khác nhau (dễ là đặt trùng mã):
+
+```bash
+node tools/lang.js --lang lang/ src/ index.html
+node tools/lang.js --lang lang/ --strict      # thoát với mã 1 nếu còn thiếu, dùng cho CI
+```
+
 ## Paw: bàn chân nhạy bén
 
 Khai báo hành động ngay trong HTML:
@@ -364,6 +420,8 @@ Từ bản **3.0.0**, lỗi của thư viện có mã cố định `error.code`,
 | `RC_UNSAFE_URL` / `RC_UNSAFE_TEMPLATE` | `{{khoá}}` ở chỗ không an toàn (xem mục Den) |
 | `RC_UNTRUSTED` | Bỏ qua Trick trên phần tử không đáng tin |
 | `RC_NO_TRICK` | `RC.perform` gọi Trick chưa có |
+| `RC_NO_TRANSLATION` | Mã nội dung chưa có bản dịch nào, đang hiện chữ ghi chú |
+| `RC_BAD_LANG` | Mã ngôn ngữ không hợp lệ hoặc file `.lang` nằm ngoài `langPath` |
 
 ## Dùng với AI agent
 
@@ -396,10 +454,13 @@ RC.configure({ componentPath: 'views/', mask: true })
 | Khoá | Mặc định | Mô tả |
 |---|---|---|
 | `componentPath` | `'components/'` | Thư mục chứa component, tương đối theo trang hiện tại. Component chỉ được tải từ bên trong thư mục này |
+| `langPath` | `'lang/'` | Thư mục chứa file `.lang` |
+| `defaultLang` | `null` | Ngôn ngữ mặc định, ví dụ `'vi'`. `null` = chưa dùng đa ngữ |
+| `lang` | `null` | Ép 1 ngôn ngữ. `null` = theo `?lang=`, lựa chọn đã lưu, rồi `defaultLang` |
 | `allow` | `null` | Danh sách component / thư mục con được phép, ví dụ `['user-card', 'admin/']`. `null` = mọi component trong `componentPath` |
 | `cache` | `'memory'` | Nơi cất component: `'memory'` (bộ nhớ của trang), `'local'` (`localStorage`, dùng lại giữa các lần mở trang) hoặc `false` |
 | `escape` | `true` | Mã hoá ký tự HTML trong `{{khoá}}`. `{{{khoá}}}` luôn chèn nguyên HTML |
-| `onError` | in ra `console.error` | Hàm `(error, info)` nhận mọi lỗi. `info.type` là `'trick'`, `'instinct'`, `'den'` hoặc `'wash'`; `error.code` là mã lỗi |
+| `onError` | in ra `console.error` | Hàm `(error, info)` nhận mọi lỗi. `info.type` là `'trick'`, `'instinct'`, `'den'`, `'wash'` hoặc `'lang'`; `error.code` là mã lỗi |
 | `trigger` | `'click'` | Sự kiện kích hoạt Paw (`'mousedown'`, `'pointerdown'`...). Với mousedown / pointerdown chỉ nhận chuột trái |
 | `mask` | `false` | Bật / tắt Mask |
 | `domain` | `null` | Domain chứa component. `null` = dùng biến global `defaultDomain` nếu có, không thì trang hiện tại. Component trỏ ra ngoài domain này bị chặn |
@@ -527,6 +588,7 @@ demo/                     Trick, giao diện và component của demo (den/ và 
 tests/                    bộ test (test.html, test.js, run.js)
 releases/                 các bản đã phát hành và versions.json
 tools/release.js          công cụ đóng gói phiên bản mới
+tools/lang.js             công cụ kiểm tra bản dịch (npm run lang)
 ```
 
 Xem các thay đổi theo phiên bản trong [CHANGELOG.md](CHANGELOG.md).
