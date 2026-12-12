@@ -1,0 +1,141 @@
+// Kiểu TypeScript cho Raccoon Piece 2.1.0
+// Dùng được cả khi nhúng bằng <script> (biến global RC) lẫn khi import qua bundler.
+
+declare const RC: RC.API
+
+declare namespace RC {
+	/** Dữ liệu Trick nhận được: about + các data-* (camelCase) trên đường leo. */
+	type Detail = { about?: string; [key: string]: string | undefined }
+
+	/** Trick dạng hàm. */
+	type TrickFn = (detail: Detail, event: Event) => unknown
+
+	/** Trick dạng object: chỉ dò đúng các thuộc tính khai báo trong details. */
+	interface TrickSpec {
+		details: Record<string, unknown>
+		enforce: (detail: Record<string, string | undefined>, event: Event) => unknown
+	}
+
+	type Trick = TrickFn | TrickSpec
+	type Instinct = () => unknown
+
+	/** Thông tin đi kèm mỗi lỗi gửi về onError. */
+	interface ErrorInfo {
+		type: 'trick' | 'instinct' | 'den'
+		name: string
+		target?: string | Element
+		/** Tên den (khi lỗi xảy ra trong 1 den tạo bằng RC.den). */
+		den?: string
+		detail?: Detail
+		event?: Event
+	}
+
+	interface Config {
+		domain: string | null
+		componentPath: string
+		/** 'memory' (mặc định), 'local' (localStorage) hoặc false. true = 'local'. */
+		cache: 'memory' | 'local' | boolean
+		cacheVersion: string
+		cachePrefix: string
+		minifyComponent: boolean
+		escape: boolean
+		trigger: string
+		trickAttribute: string | string[]
+		aboutAttribute: string | string[]
+		defaultDetails: string[]
+		maskNodeId: string
+		mask: boolean
+		log: boolean
+		/** Thời gian tối đa (ms) để tải 1 component; 0 = chờ mãi. */
+		timeout: number
+		/** Cho Trick trên div / span dùng được bằng bàn phím. */
+		keyboard: boolean
+		onError: (error: unknown, info: ErrorInfo) => void
+	}
+
+	type Data = Record<string, unknown>
+	type Target = string | Element
+
+	/** Cài đặt riêng của 1 den; tuỳ chọn không ghi thì lấy theo RC.configure(). */
+	interface DenOptions {
+		/** Tên den: phạm vi của cache và cleanDen, hiện trong lỗi. Mặc định là địa chỉ thư mục component. */
+		name?: string
+		domain?: string | null
+		componentPath?: string
+		cache?: 'memory' | 'local' | boolean
+		cacheVersion?: string
+		minifyComponent?: boolean
+		escape?: boolean
+		timeout?: number
+	}
+
+	/** Một hang riêng, tạo bằng RC.den(). */
+	interface Den {
+		readonly name: string
+		forage(name: string): Promise<string>
+		wash(template: string, data?: Data, escape?: boolean): string
+		drop(name: string, target: Target, data?: Data | Data[], mode?: InsertPosition): Promise<Element>
+		swap(name: string, target: Target, data?: Data | Data[], mode?: InsertPosition): Promise<Element>
+		/** Chỉ dọn hang của den này. */
+		cleanDen(name?: string): void
+	}
+
+	interface API {
+		readonly version: string
+		readonly config: Config
+		configure(options: Partial<Config>): Config
+
+		// Den
+		forage(name: string): Promise<string>
+		wash(template: string, data?: Data, escape?: boolean): string
+		drop(name: string, target: Target, data?: Data | Data[], mode?: InsertPosition): Promise<Element>
+		swap(name: string, target: Target, data?: Data | Data[], mode?: InsertPosition): Promise<Element>
+		/** Bỏ 1 component khỏi den mặc định; bỏ trống để dọn hang của mọi den. */
+		cleanDen(name?: string): void
+		/** Tạo 1 hang riêng cho 1 khu vực của trang. */
+		den(options?: DenOptions): Den
+
+		// Paw
+		trick(name: string, trick: Trick): () => void
+		trick(tricks: Record<string, Trick>): () => void
+		instinct(name: string, instinct: Instinct): () => void
+		instinct(instincts: Record<string, Instinct>): () => void
+		forget(name: string): void
+		/** Chế độ tương thích 1.x: hàm global cũ và thuộc tính comptTarget / comptAbout. */
+		legacy(): API
+		climb(node: Element, attr: string | string[]): string | null
+		paw(event: Event): void
+		mask(event: MouseEvent): void
+		wake(): void
+		sleep(): void
+
+		// tên cũ
+		/** @deprecated dùng forage */
+		loadComponent: API['forage']
+		/** @deprecated dùng wash */
+		render: API['wash']
+		/** @deprecated dùng drop */
+		addComponent: API['drop']
+		/** @deprecated dùng swap */
+		fetchComponent: API['swap']
+		/** @deprecated dùng cleanDen */
+		clearComponentCache: API['cleanDen']
+		/** @deprecated dùng trick */
+		spell: API['trick']
+		/** @deprecated dùng instinct */
+		mantra: API['instinct']
+		/** @deprecated dùng climb (bản cũ trả về 'n/a' thay cho null) */
+		observation(node: Element, attr: string | string[]): string
+		/** @deprecated dùng paw */
+		invoke: API['paw']
+		/** @deprecated dùng mask */
+		inspect: API['mask']
+		/** @deprecated dùng wake */
+		start: API['wake']
+		/** @deprecated dùng sleep */
+		stop: API['sleep']
+	}
+}
+
+export = RC
+export as namespace RC

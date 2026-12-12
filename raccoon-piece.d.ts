@@ -1,4 +1,4 @@
-// Kiểu TypeScript cho Raccoon Piece 2.0.0
+// Kiểu TypeScript cho Raccoon Piece 2.1.0
 // Dùng được cả khi nhúng bằng <script> (biến global RC) lẫn khi import qua bundler.
 
 declare const RC: RC.API
@@ -24,6 +24,8 @@ declare namespace RC {
 		type: 'trick' | 'instinct' | 'den'
 		name: string
 		target?: string | Element
+		/** Tên den (khi lỗi xảy ra trong 1 den tạo bằng RC.den). */
+		den?: string
 		detail?: Detail
 		event?: Event
 	}
@@ -54,6 +56,30 @@ declare namespace RC {
 	type Data = Record<string, unknown>
 	type Target = string | Element
 
+	/** Cài đặt riêng của 1 den; tuỳ chọn không ghi thì lấy theo RC.configure(). */
+	interface DenOptions {
+		/** Tên den: phạm vi của cache và cleanDen, hiện trong lỗi. Mặc định là địa chỉ thư mục component. */
+		name?: string
+		domain?: string | null
+		componentPath?: string
+		cache?: 'memory' | 'local' | boolean
+		cacheVersion?: string
+		minifyComponent?: boolean
+		escape?: boolean
+		timeout?: number
+	}
+
+	/** Một hang riêng, tạo bằng RC.den(). */
+	interface Den {
+		readonly name: string
+		forage(name: string): Promise<string>
+		wash(template: string, data?: Data, escape?: boolean): string
+		drop(name: string, target: Target, data?: Data | Data[], mode?: InsertPosition): Promise<Element>
+		swap(name: string, target: Target, data?: Data | Data[], mode?: InsertPosition): Promise<Element>
+		/** Chỉ dọn hang của den này. */
+		cleanDen(name?: string): void
+	}
+
 	interface API {
 		readonly version: string
 		readonly config: Config
@@ -64,7 +90,10 @@ declare namespace RC {
 		wash(template: string, data?: Data, escape?: boolean): string
 		drop(name: string, target: Target, data?: Data | Data[], mode?: InsertPosition): Promise<Element>
 		swap(name: string, target: Target, data?: Data | Data[], mode?: InsertPosition): Promise<Element>
+		/** Bỏ 1 component khỏi den mặc định; bỏ trống để dọn hang của mọi den. */
 		cleanDen(name?: string): void
+		/** Tạo 1 hang riêng cho 1 khu vực của trang. */
+		den(options?: DenOptions): Den
 
 		// Paw
 		trick(name: string, trick: Trick): () => void

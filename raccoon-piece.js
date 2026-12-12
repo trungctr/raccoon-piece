@@ -1,5 +1,5 @@
 /*
- * RACCOON PIECE 🦝 v2.0.0
+ * RACCOON PIECE 🦝 v2.1.0
  * Thư viện front-end tí hon, không phụ thuộc thư viện khác, gồm 2 phần:
  *   1. Den (hang) - tha component HTML từ server về, cất vào hang (localStorage)
  *                   và "rửa" chúng cùng dữ liệu vào các chỗ {{biến}}
@@ -19,6 +19,9 @@
  *   RC.drop('user-card', 'list', { name: 'Lan' })                // thêm vào cuối #list
  *   RC.drop('user-card', 'list', { name: 'Minh' }, 'afterbegin') // thêm vào đầu #list
  *   RC.swap('user-card', 'list', { name: 'Hoa' })                // dọn #list rồi thêm
+ *   // trang lớn nhiều khu vực: mỗi khu vực một hang riêng (thư mục, cache, dọn riêng)
+ *   const shop = RC.den({ name: 'shop', componentPath: 'shop/', cache: 'local' })
+ *   shop.drop('cart', 'sidebar', cart)
  *   RC.drop('user-card', 'list', [{ name: 'A' }, { name: 'B' }]) // mảng: thả lần lượt từng phần tử
  *   // template: {{name}} được mã hoá HTML (an toàn), {{{html}}} chèn nguyên HTML,
  *   // {{user.name}} lấy dữ liệu lồng nhau
@@ -57,7 +60,7 @@
 	// thư viện chỉ chạy trên trình duyệt
 	if (!window || !document) return
 
-	const VERSION = '2.0.0'
+	const VERSION = '2.1.0'
 
 	/* =====================================================================
 	 * CẤU HÌNH
@@ -235,87 +238,6 @@
 	}
 
 	/**
-	 * Tạo địa chỉ file của component. Chỉ cho phép URL thuộc đúng domain được phép
-	 * (config.domain, defaultDomain, hoặc domain của trang), để tên component lấy từ
-	 * dữ liệu người dùng như '//evil.com/x' không thể kéo HTML lạ vào trang.
-	 * @param {string} name - tên component
-	 * @returns {string} URL đầy đủ tới file .html
-	 * @throws {Error} khi URL trỏ ra ngoài domain được phép
-	 */
-	function denUrl(name) {
-		let base = document.baseURI
-		const domain = config.domain || (typeof defaultDomain !== 'undefined' ? defaultDomain : null)
-		if (domain) base = domain.endsWith('/') ? domain : domain + '/'
-		const url = new URL(config.componentPath + name + '.html', base)
-		const allowed = new URL(base).origin
-		if (url.origin !== allowed) {
-			throw new Error('component "' + name + '" trỏ ra ngoài ' + allowed + ', đã chặn')
-		}
-		return url.href
-	}
-
-	/**
-	 * Tải 1 URL, báo lỗi nếu quá config.timeout mà chưa có phản hồi.
-	 * @param {string} url
-	 * @returns {Promise<Response>}
-	 */
-	function fetchWithTimeout(url) {
-		if (!config.timeout || typeof AbortController === 'undefined') return fetch(url)
-		const controller = new AbortController()
-		const timer = setTimeout(function () {
-			controller.abort()
-		}, config.timeout)
-		return fetch(url, { signal: controller.signal })
-			.catch(function (error) {
-				if (controller.signal.aborted) {
-					throw new Error('quá ' + config.timeout + 'ms vẫn chưa tải xong ' + url)
-				}
-				throw error
-			})
-			.finally(function () {
-				clearTimeout(timer)
-			})
-	}
-
-	/**
-	 * Tiền tố key cache của phiên bản hiện tại.
-	 * @returns {string}
-	 */
-	function versionPrefix() {
-		return config.cachePrefix + (config.cacheVersion ? config.cacheVersion + ':' : '')
-	}
-
-	/**
-	 * Key cache của 1 component: tiền tố + phiên bản + URL đầy đủ. Dùng URL nên
-	 * các dự án khác nhau trên cùng domain (ví dụ GitHub Pages) không đè cache nhau.
-	 * @param {string} url - URL đầy đủ của component
-	 * @returns {string}
-	 */
-	function cacheKey(url) {
-		return versionPrefix() + url
-	}
-
-	/** Phiên bản cache đã được dọn bản cũ. */
-	let prunedVersion = null
-
-	/**
-	 * Xoá các component đã cất của phiên bản khác phiên bản hiện tại.
-	 * Chỉ chạy 1 lần cho mỗi giá trị cacheVersion, và chỉ khi có đặt cacheVersion.
-	 */
-	function pruneDen() {
-		if (!config.cacheVersion || prunedVersion === config.cacheVersion) return
-		prunedVersion = config.cacheVersion
-		const keep = versionPrefix()
-		try {
-			Object.keys(window.localStorage).forEach(function (k) {
-				if (k.indexOf(config.cachePrefix) === 0 && k.indexOf(keep) !== 0) {
-					window.localStorage.removeItem(k)
-				}
-			})
-		} catch (e) {}
-	}
-
-	/**
 	 * Đọc 1 giá trị trong localStorage.
 	 * @param {string} key
 	 * @returns {?string} giá trị, hoặc null nếu không có / localStorage bị chặn
@@ -352,19 +274,172 @@
 	 * PHẦN 1: DEN - HANG CHỨA COMPONENT
 	 * ===================================================================== */
 
-	/** Các component đang được tha về, tránh tải trùng khi gọi nhiều lần cùng lúc. */
+	/** Các cài đặt mà mỗi den được đặt riêng qua RC.den(); còn lại lấy theo config chung. */
+	const DEN_OPTIONS = ['name', 'domain', 'componentPath', 'cache', 'cacheVersion', 'minifyComponent', 'escape', 'timeout']
+
+	/** Các component đang được tha về (khoá: phạm vi|URL), tránh tải trùng khi gọi cùng lúc. */
 	const foraging = {}
 
-	/** Hang trong bộ nhớ (cache: 'memory'): URL -> template. */
+	/** Hang trong bộ nhớ (cache: 'memory'): phạm vi|URL -> template. */
 	const memory = new Map()
 
 	/**
-	 * Kiểu cất component đang dùng.
+	 * Hàng đợi chèn của từng node đích, dùng chung cho mọi den. Các component được tải
+	 * song song nhưng luôn được chèn vào cùng 1 đích theo đúng thứ tự gọi drop / swap.
+	 * @type {Map<string|Element, Promise>}
+	 */
+	const lanes = new Map()
+
+	/**
+	 * Lấy 1 cài đặt của den: ưu tiên cài đặt riêng, không có thì lấy config chung.
+	 * @param {?Object} own - cài đặt riêng của den (null = den mặc định)
+	 * @param {string} key - tên cài đặt
+	 * @returns {*}
+	 */
+	function setting(own, key) {
+		return own && has(own, key) ? own[key] : config[key]
+	}
+
+	/**
+	 * Kiểu cất component của den.
+	 * @param {?Object} own
 	 * @returns {'memory'|'local'|false} true được hiểu là 'local' như ở bản 1.x
 	 */
-	function cacheMode() {
-		if (config.cache === true) return 'local'
-		return config.cache === 'local' || config.cache === 'memory' ? config.cache : false
+	function cacheMode(own) {
+		const cache = setting(own, 'cache')
+		if (cache === true) return 'local'
+		return cache === 'local' || cache === 'memory' ? cache : false
+	}
+
+	/**
+	 * Gốc để tính địa chỉ component: domain của den, defaultDomain, hoặc trang hiện tại.
+	 * @param {?Object} own
+	 * @returns {string}
+	 */
+	function denBase(own) {
+		const domain = setting(own, 'domain') || (typeof defaultDomain !== 'undefined' ? defaultDomain : null)
+		if (!domain) return document.baseURI
+		return domain.endsWith('/') ? domain : domain + '/'
+	}
+
+	/**
+	 * Tạo địa chỉ file của component. Chỉ cho phép URL thuộc đúng domain được phép
+	 * (domain của den, defaultDomain, hoặc domain của trang), để tên component lấy từ
+	 * dữ liệu người dùng như '//evil.com/x' không thể kéo HTML lạ vào trang.
+	 * @param {?Object} own
+	 * @param {string} name - tên component
+	 * @returns {string} URL đầy đủ tới file .html
+	 * @throws {Error} khi URL trỏ ra ngoài domain được phép
+	 */
+	function denUrl(own, name) {
+		const base = denBase(own)
+		const url = new URL(setting(own, 'componentPath') + name + '.html', base)
+		const allowed = new URL(base).origin
+		if (url.origin !== allowed) {
+			throw new Error('component "' + name + '" trỏ ra ngoài ' + allowed + ', đã chặn')
+		}
+		return url.href
+	}
+
+	/**
+	 * Tải 1 URL, báo lỗi nếu quá thời gian cho phép mà chưa có phản hồi.
+	 * @param {string} url
+	 * @param {number} timeout - mili giây; 0 = chờ mãi
+	 * @returns {Promise<Response>}
+	 */
+	function fetchWithTimeout(url, timeout) {
+		if (!timeout || typeof AbortController === 'undefined') return fetch(url)
+		const controller = new AbortController()
+		const timer = setTimeout(function () {
+			controller.abort()
+		}, timeout)
+		return fetch(url, { signal: controller.signal })
+			.catch(function (error) {
+				if (controller.signal.aborted) {
+					throw new Error('quá ' + timeout + 'ms vẫn chưa tải xong ' + url)
+				}
+				throw error
+			})
+			.finally(function () {
+				clearTimeout(timer)
+			})
+	}
+
+	/**
+	 * Bỏ ký tự | (dùng làm dấu phân cách trong key cache).
+	 * @param {*} value
+	 * @returns {string}
+	 */
+	function clean(value) {
+		return String(value === undefined || value === null ? '' : value).replace(/\|/g, '_')
+	}
+
+	/**
+	 * Phạm vi của den: tên den, hoặc chuỗi rỗng với den mặc định.
+	 * Cache, dọn bản cũ và cleanDen của mỗi den chỉ tác động trong phạm vi này.
+	 * @param {?Object} own
+	 * @returns {string}
+	 */
+	function scopeOf(own) {
+		return own ? clean(own.name) : ''
+	}
+
+	/**
+	 * Key cache 'local' của 1 component: tiền tố + phạm vi | phiên bản | URL đầy đủ.
+	 * Dùng URL nên các dự án khác nhau trên cùng domain không đè cache nhau.
+	 * @param {?Object} own
+	 * @param {string} url
+	 * @returns {string}
+	 */
+	function cacheKey(own, url) {
+		return config.cachePrefix + scopeOf(own) + '|' + clean(setting(own, 'cacheVersion')) + '|' + url
+	}
+
+	/**
+	 * Đọc phạm vi và phiên bản từ 1 key cache.
+	 * @param {string} key
+	 * @returns {?{scope: string, version: string}} null nếu không phải key của Raccoon Piece 2.1+
+	 */
+	function parseKey(key) {
+		if (key.indexOf(config.cachePrefix) !== 0) return null
+		const rest = key.slice(config.cachePrefix.length)
+		const a = rest.indexOf('|')
+		const b = rest.indexOf('|', a + 1)
+		if (a < 0 || b < 0) return null
+		return { scope: rest.slice(0, a), version: rest.slice(a + 1, b) }
+	}
+
+	/**
+	 * Duyệt các key cache của Raccoon Piece trong localStorage, xoá key mà hàm chọn trả về true.
+	 * @param {function(string, ?Object): boolean} pickKey - (key, thông tin key) => có xoá không
+	 */
+	function sweep(pickKey) {
+		try {
+			Object.keys(window.localStorage).forEach(function (k) {
+				if (k.indexOf(config.cachePrefix) === 0 && pickKey(k, parseKey(k))) {
+					window.localStorage.removeItem(k)
+				}
+			})
+		} catch (e) {}
+	}
+
+	/** Phiên bản đã dọn của từng phạm vi. */
+	const pruned = {}
+
+	/**
+	 * Xoá component đã cất của cùng den nhưng khác cacheVersion, và key kiểu cũ (bản 2.0
+	 * trở về trước). Chỉ đụng tới den của mình, nên các den khác dù khác cacheVersion
+	 * cũng không bị ảnh hưởng. Mỗi phạm vi chỉ dọn 1 lần cho mỗi phiên bản.
+	 * @param {?Object} own
+	 */
+	function pruneDen(own) {
+		const scope = scopeOf(own)
+		const version = clean(setting(own, 'cacheVersion'))
+		if (pruned[scope] === version) return
+		pruned[scope] = version
+		sweep(function (k, info) {
+			return !info || (info.scope === scope && info.version !== version)
+		})
 	}
 
 	/** Đánh dấu khoá không có trong dữ liệu. */
@@ -412,31 +487,32 @@
 	}
 
 	/**
-	 * Tha template của component về: lấy trong hang (bộ nhớ hoặc localStorage, theo
-	 * config.cache) nếu có, nếu không thì tải từ server (domain + componentPath +
-	 * name + '.html') rồi cất vào hang.
-	 * @param {string} name - tên component (tên file không có .html)
-	 * @returns {Promise<string>} template HTML của component
-	 * @example RC.forage('user-card').then((html) => console.log(html))
+	 * Tha template của component về theo cài đặt của 1 den.
+	 * @param {?Object} own - cài đặt riêng của den (null = den mặc định)
+	 * @param {string} name - tên component
+	 * @returns {Promise<string>}
 	 */
-	function forage(name) {
+	function forageIn(own, name) {
 		let url
 		try {
-			url = denUrl(name)
+			url = denUrl(own, name)
 		} catch (error) {
 			return Promise.reject(error)
 		}
-		const key = cacheKey(url)
-		const mode = cacheMode()
-		if (mode === 'memory' && memory.has(url)) return Promise.resolve(memory.get(url))
+		const id = scopeOf(own) + '|' + url
+		const mode = cacheMode(own)
+		if (mode === 'memory' && memory.has(id)) return Promise.resolve(memory.get(id))
+		let key = null
 		if (mode === 'local') {
-			pruneDen()
+			pruneDen(own)
+			key = cacheKey(own, url)
 			const cached = cacheGet(key)
 			if (cached !== null) return Promise.resolve(cached)
 		}
-		if (foraging[url]) return foraging[url]
+		if (foraging[id]) return foraging[id]
 
-		foraging[url] = fetchWithTimeout(url)
+		const minify = setting(own, 'minifyComponent')
+		foraging[id] = fetchWithTimeout(url, setting(own, 'timeout'))
 			.then(function (response) {
 				if (!response.ok) {
 					throw new Error('không tha được component ' + name + ' (' + response.status + ')')
@@ -444,28 +520,21 @@
 				return response.text()
 			})
 			.then(function (html) {
-				if (config.minifyComponent) {
-					html = html.replaceAll('\n', '').replaceAll('\t', '')
-				}
-				if (mode === 'memory') memory.set(url, html)
+				if (minify) html = html.replaceAll('\n', '').replaceAll('\t', '')
+				if (mode === 'memory') memory.set(id, html)
 				if (mode === 'local') cacheSet(key, html)
 				return html
 			})
 			.finally(function () {
-				delete foraging[url]
+				delete foraging[id]
 			})
-		return foraging[url]
+		return foraging[id]
 	}
 
 	/**
-	 * Hàng đợi chèn của từng node đích. Các component được tải song song nhưng
-	 * luôn được chèn vào cùng 1 đích theo đúng thứ tự gọi drop / swap.
-	 * @type {Map<string|Element, Promise>}
-	 */
-	const lanes = new Map()
-
-	/**
-	 * Tha component về, rửa cùng dữ liệu rồi chèn vào node đích theo thứ tự gọi.
+	 * Tha component về theo cài đặt của 1 den, rửa cùng dữ liệu rồi chèn vào node
+	 * đích theo thứ tự gọi.
+	 * @param {?Object} own - cài đặt riêng của den (null = den mặc định)
 	 * @param {string} name - tên component
 	 * @param {string|Element} target - id hoặc node cha nơi chứa component
 	 * @param {Object|Object[]} [data] - dữ liệu đổ vào component; mảng = mỗi phần tử 1 bản
@@ -473,13 +542,9 @@
 	 * @param {boolean} replace - true = dọn trống node đích ngay trước khi chèn
 	 * @returns {Promise<Element>} node đích; bị reject nếu lỗi (lỗi cũng được báo về onError)
 	 */
-	function place(name, target, data, mode, replace) {
-		let template
-		try {
-			template = forage(name)
-		} catch (error) {
-			template = Promise.reject(error)
-		}
+	function placeIn(own, name, target, data, mode, replace) {
+		const template = forageIn(own, name)
+		const escape = setting(own, 'escape')
 		const before = lanes.get(target) || Promise.resolve()
 
 		const job = before
@@ -495,17 +560,19 @@
 				const content = Array.isArray(data)
 					? data
 							.map(function (item) {
-								return wash(html, item)
+								return wash(html, item, escape)
 							})
 							.join('')
-					: wash(html, data)
+					: wash(html, data, escape)
 				node.insertAdjacentHTML(mode, content)
 				befriend(node)
 				log('drop:', name, '->', target)
 				return node
 			})
 			.catch(function (error) {
-				report(error, { type: 'den', name: name, target: target })
+				const info = { type: 'den', name: name, target: target }
+				if (own) info.den = scopeOf(own)
+				report(error, info)
 				throw error
 			})
 
@@ -515,6 +582,42 @@
 			if (lanes.get(target) === tail) lanes.delete(target)
 		})
 		return job
+	}
+
+	/**
+	 * Dọn hang của 1 den: chỉ xoá component đã cất của den đó.
+	 * @param {?Object} own - cài đặt riêng của den (null = den mặc định)
+	 * @param {string} [name] - tên component; bỏ trống để dọn cả hang của den
+	 */
+	function cleanIn(own, name) {
+		const scope = scopeOf(own)
+		let url = null
+		if (name) {
+			try {
+				url = denUrl(own, name)
+			} catch (e) {
+				return
+			}
+		}
+		memory.forEach(function (html, id) {
+			if (url ? id === scope + '|' + url : id.indexOf(scope + '|') === 0) memory.delete(id)
+		})
+		sweep(function (k, info) {
+			if (!info || info.scope !== scope) return false
+			return url ? k.slice(-url.length - 1) === '|' + url : true
+		})
+	}
+
+	/**
+	 * Tha template của component về: lấy trong hang (bộ nhớ hoặc localStorage, theo
+	 * config.cache) nếu có, nếu không thì tải từ server (domain + componentPath +
+	 * name + '.html') rồi cất vào hang.
+	 * @param {string} name - tên component (tên file không có .html)
+	 * @returns {Promise<string>} template HTML của component
+	 * @example RC.forage('user-card').then((html) => console.log(html))
+	 */
+	function forage(name) {
+		return forageIn(null, name)
 	}
 
 	/**
@@ -528,7 +631,7 @@
 	 * @example RC.drop('user-card', 'list', [{ name: 'Bông' }, { name: 'Mochi' }])
 	 */
 	function drop(name, target, data, mode = 'beforeend') {
-		return place(name, target, data, mode, false)
+		return placeIn(null, name, target, data, mode, false)
 	}
 
 	/**
@@ -542,31 +645,66 @@
 	 * @example RC.swap('user-card', 'list', { name: 'Mochi' })
 	 */
 	function swap(name, target, data, mode = 'beforeend') {
-		return place(name, target, data, mode, true)
+		return placeIn(null, name, target, data, mode, true)
 	}
 
 	/**
 	 * Dọn hang: xoá component đã cất (cả trong bộ nhớ lẫn localStorage).
-	 * @param {string} [name] - tên component cần xoá; bỏ trống để dọn cả hang
-	 * @example RC.cleanDen()            // dọn cả hang
-	 * @example RC.cleanDen('user-card') // chỉ bỏ 1 component
+	 * @param {string} [name] - tên component cần xoá khỏi den mặc định; bỏ trống để dọn
+	 *   hang của mọi den
+	 * @example RC.cleanDen()            // dọn hang của mọi den
+	 * @example RC.cleanDen('user-card') // chỉ bỏ 1 component của den mặc định
 	 */
 	function cleanDen(name) {
-		try {
-			if (name) {
-				const url = denUrl(name)
-				memory.delete(url)
-				return window.localStorage.removeItem(cacheKey(url))
+		if (name) return cleanIn(null, name)
+		memory.clear()
+		sweep(function () {
+			return true
+		})
+	}
+
+	/**
+	 * Tạo 1 hang riêng (den) với cài đặt riêng, dành cho trang lớn có nhiều khu vực:
+	 * mỗi khu vực lấy component từ thư mục / domain riêng, cache riêng, dọn riêng.
+	 * Cài đặt nào không ghi thì lấy theo RC.configure(). Paw (Trick, Instinct) vẫn dùng chung.
+	 * @param {{name?: string, domain?: string, componentPath?: string, cache?: ('memory'|'local'|boolean),
+	 *   cacheVersion?: string, minifyComponent?: boolean, escape?: boolean, timeout?: number}} [options]
+	 *   name: tên den, dùng làm phạm vi cache và báo lỗi; mặc định là địa chỉ thư mục component
+	 * @returns {{name: string, forage: Function, wash: Function, drop: Function, swap: Function, cleanDen: Function}}
+	 * @example
+	 * const shop = RC.den({ name: 'shop', componentPath: 'shop/', cache: 'local', cacheVersion: '3' })
+	 * shop.drop('cart', 'sidebar', cart)
+	 * shop.cleanDen() // chỉ dọn hang của shop
+	 */
+	function den(options) {
+		const own = {}
+		Object.keys(options || {}).forEach(function (key) {
+			if (DEN_OPTIONS.indexOf(key) < 0) {
+				console.warn('[RC] den không nhận tuỳ chọn "' + key + '"; tuỳ chọn này lấy theo RC.configure()')
+				return
 			}
-			memory.clear()
-			Object.keys(window.localStorage)
-				.filter(function (k) {
-					return k.indexOf(config.cachePrefix) === 0
-				})
-				.forEach(function (k) {
-					window.localStorage.removeItem(k)
-				})
-		} catch (e) {}
+			own[key] = options[key]
+		})
+		if (!own.name) own.name = new URL(setting(own, 'componentPath'), denBase(own)).href
+
+		return Object.freeze({
+			name: scopeOf(own),
+			forage: function (name) {
+				return forageIn(own, name)
+			},
+			wash: function (template, data, escape) {
+				return wash(template, data, escape === undefined ? setting(own, 'escape') : escape)
+			},
+			drop: function (name, target, data, mode) {
+				return placeIn(own, name, target, data, mode || 'beforeend', false)
+			},
+			swap: function (name, target, data, mode) {
+				return placeIn(own, name, target, data, mode || 'beforeend', true)
+			},
+			cleanDen: function (name) {
+				cleanIn(own, name)
+			}
+		})
 	}
 
 	/* =====================================================================
@@ -958,6 +1096,7 @@
 		drop: drop,
 		swap: swap,
 		cleanDen: cleanDen,
+		den: den,
 
 		// Paw
 		trick: trick,

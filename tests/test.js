@@ -93,7 +93,7 @@
 		RC.configure({ cache: 'local', cacheVersion: '7' })
 		await RC.forage('item')
 		const keys = Object.keys(localStorage).sort()
-		eq(keys, ['cua-app-khac', 'rc-den:7:' + new URL('fixtures/item.html', document.baseURI).href])
+		eq(keys, ['cua-app-khac', 'rc-den:|7|' + new URL('fixtures/item.html', document.baseURI).href])
 	})
 
 	await test('cache: lần sau lấy trong hang, không tải lại', async () => {
@@ -112,6 +112,102 @@
 			window.fetch = realFetch
 		}
 		eq(fetches, 2)
+	})
+
+	/* ------------------------------------------------------------ Nhiều den */
+
+	await test('RC.den: thư mục riêng, cài đặt khác lấy theo config chung', async () => {
+		sandbox.innerHTML = '<div id="box"></div>'
+		const a = RC.den({ name: 'a', componentPath: 'fixtures/den-a/' })
+		eq(a.name, 'a')
+		await a.drop('item', 'box', { v: 1 })
+		await RC.drop('item', 'box', { v: 2 })
+		await a.swap('item', 'box', [{ v: 3 }, { v: '<b>' }])
+		eq(document.getElementById('box').innerHTML.replace(/\n/g, ''), '<i>A3</i><i>A&lt;b&gt;</i>')
+		eq(a.wash('{{x}}', { x: '<b>' }), '&lt;b&gt;')
+		eq(RC.den({ escape: false }).wash('{{x}}', { x: '<b>' }), '<b>')
+	})
+
+	await test('RC.den: 2 den khác cacheVersion không xoá cache của nhau', async () => {
+		const url = (p) => new URL(p, document.baseURI).href
+		localStorage.setItem('rc-den:7:http://x/y.html', 'key kiểu 2.0')
+		localStorage.setItem('rc-den:v1|0|http://x/y.html', 'bản cũ của v1')
+		localStorage.setItem('rc-den:v2|0|http://x/y.html', 'bản cũ của v2')
+		const a = RC.den({ name: 'v1', componentPath: 'fixtures/den-a/', cache: 'local', cacheVersion: '1' })
+		const b = RC.den({ name: 'v2', cache: 'local', cacheVersion: '2' })
+		await a.forage('item')
+		await b.forage('item')
+		let fetches = 0
+		const realFetch = window.fetch
+		window.fetch = function () {
+			fetches++
+			return realFetch.apply(this, arguments)
+		}
+		try {
+			eq(await a.forage('item'), '<i>A{{v}}</i>\n')
+		} finally {
+			window.fetch = realFetch
+		}
+		eq(fetches, 0, 'lần 2 lấy trong hang')
+		eq(Object.keys(localStorage).sort(), [
+			'rc-den:v1|1|' + url('fixtures/den-a/item.html'),
+			'rc-den:v2|2|' + url('fixtures/item.html')
+		])
+	})
+
+	await test('RC.den: cleanDen của den chỉ dọn hang của den đó', async () => {
+		const a = RC.den({ name: 'ca', cache: 'local' })
+		const b = RC.den({ name: 'cb', cache: 'local' })
+		const m = RC.den({ name: 'cm', cache: 'memory' })
+		await Promise.all([a.forage('item'), a.forage('fast-b'), b.forage('item'), m.forage('item')])
+		a.cleanDen('item')
+		eq(Object.keys(localStorage).length, 2, 'chỉ bỏ 1 component')
+		a.cleanDen()
+		eq(Object.keys(localStorage).map((k) => k.split('|')[0]), ['rc-den:cb'])
+		let fetches = 0
+		const realFetch = window.fetch
+		window.fetch = function () {
+			fetches++
+			return realFetch.apply(this, arguments)
+		}
+		try {
+			await m.forage('item')
+			RC.cleanDen()
+			await m.forage('item')
+		} finally {
+			window.fetch = realFetch
+		}
+		eq([fetches, Object.keys(localStorage).length], [1, 0], 'RC.cleanDen() dọn mọi den')
+	})
+
+	await test('RC.den: lỗi ghi tên den, chặn domain lạ, cảnh báo tuỳ chọn sai', async () => {
+		const errors = []
+		const warns = []
+		const realWarn = console.warn
+		console.warn = (m) => warns.push(m)
+		RC.configure({ onError: (e, info) => errors.push(info) })
+		let d
+		try {
+			d = RC.den({ name: 'shop', trigger: 'mousedown' })
+		} finally {
+			console.warn = realWarn
+		}
+		eq(warns.length, 1, 'cảnh báo trigger')
+		sandbox.innerHTML = '<div id="box"></div>'
+		await d.drop('khong-co', 'box').catch(() => {})
+		eq(errors[0], { type: 'den', name: 'khong-co', target: 'box', den: 'shop' })
+		let blocked = false
+		await d.forage('//evil.example/x').catch(() => (blocked = true))
+		const ok = RC.den({ domain: 'https://cdn.example/' })
+		let url = ''
+		const realFetch = window.fetch
+		window.fetch = (u) => ((url = u), Promise.reject(new Error('không mạng')))
+		try {
+			await ok.forage('nut').catch(() => {})
+		} finally {
+			window.fetch = realFetch
+		}
+		eq([blocked, url], [true, 'https://cdn.example/fixtures/nut.html'])
 	})
 
 	/* ------------------------------------------------------------ Paw */

@@ -1,6 +1,6 @@
 {
   "name": "raccoon-piece",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Thư viện front-end tí hon: tha component HTML về hang, để bàn chân nhạy bén lo phần sự kiện.",
   "main": "raccoon-piece.js",
   "types": "raccoon-piece.d.ts",

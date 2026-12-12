@@ -47,10 +47,10 @@ Raccoon Piece là **thư viện**, không phải framework. Nó làm vài việc
 **Nhúng thẳng từ GitHub Pages (dễ nhất):** chọn phiên bản ở trang **[Phiên bản](https://trungctr.github.io/raccoon-piece/#releases)**, bấm *Chép thẻ nhúng* rồi dán vào trang.
 
 <!-- embed:start -->
-Bản mới nhất v2.0.0:
+Bản mới nhất v2.1.0:
 
 ```html
-<script src="https://trungctr.github.io/raccoon-piece/releases/2.0.0/raccoon-piece.js" integrity="sha384-9WSdzgYymgtvr9dlO7zPGyP9qic47/GUoXkfoNydsV9smT7JoDz3h+siKWbFisNH" crossorigin="anonymous"></script>
+<script src="https://trungctr.github.io/raccoon-piece/releases/2.1.0/raccoon-piece.js" integrity="sha384-fSPZaNKfXxN7xIED7zYiFDK0AK3nv6xHEed4+K0eVEuKympLDa89+GD6B1kA5ine" crossorigin="anonymous"></script>
 ```
 <!-- embed:end -->
 
@@ -69,7 +69,7 @@ Danh sách phiên bản kèm mã `sha384` cũng có dạng JSON tại [`releases
 **Dùng với bundler** (Vite, webpack...): cài từ GitHub theo phiên bản rồi import. Gói có sẵn kiểu TypeScript.
 
 ```bash
-npm install github:trungctr/raccoon-piece#v2.0.0
+npm install github:trungctr/raccoon-piece#v2.1.0
 ```
 
 ```js
@@ -82,8 +82,8 @@ import RC from 'raccoon-piece'
 
 ```html
 <div class="user" data-user-id="{{id}}">
-	<b>{{name}}</b>
-	<button data-rc-trick="greet" data-rc-about="Chào {{name}}">Chào</button>
+  <b>{{name}}</b>
+  <button data-rc-trick="greet" data-rc-about="Chào {{name}}">Chào</button>
 </div>
 ```
 
@@ -94,15 +94,15 @@ import RC from 'raccoon-piece'
 
 <script src="raccoon-piece.js"></script>
 <script>
-	RC.drop('user-card', 'list', [
-		{ id: 'u1', name: 'Lan' },
-		{ id: 'u2', name: 'Minh' }
-	])
+  RC.drop('user-card', 'list', [
+    { id: 'u1', name: 'Lan' },
+    { id: 'u2', name: 'Minh' }
+  ])
 
-	RC.trick('greet', (detail) => {
-		// detail = { about: 'Chào Lan', userId: 'u1' }
-		alert(detail.about)
-	})
+  RC.trick('greet', (detail) => {
+    // detail = { about: 'Chào Lan', userId: 'u1' }
+    alert(detail.about)
+  })
 </script>
 ```
 
@@ -117,6 +117,7 @@ Vậy là đủ để dùng. Các phần dưới đây chỉ cần đọc khi b�
 | `RC.forage(name)` | Lấy template: trong hang nếu có, không thì tải `componentPath + name + '.html'` |
 | `RC.wash(template, data?, escape?)` | Thay `{{khoá}}` bằng dữ liệu |
 | `RC.cleanDen(name?)` | Xoá 1 component khỏi hang, hoặc dọn cả hang nếu bỏ trống |
+| `RC.den(options)` | Tạo 1 hang riêng cho 1 khu vực của trang (từ 2.1.0), xem mục [Nhiều den](#nhiều-den-trang-lớn-nhiều-khu-vực) |
 
 `drop` / `swap` trả về `Promise<Element>`, bị reject nếu lỗi. Các component được tải song song nhưng luôn được chèn vào cùng một `target` **đúng theo thứ tự gọi**.
 
@@ -128,13 +129,84 @@ Vậy là đủ để dùng. Các phần dưới đây chỉ cần đọc khi b�
 - giá trị `null` / `undefined` thành chuỗi rỗng; khoá không có trong dữ liệu được giữ nguyên
 - muốn lặp: truyền mảng vào `drop`; muốn ẩn hiện theo điều kiện: chuẩn bị sẵn dữ liệu (ví dụ `hidden: ok ? '' : 'hidden'`)
 
+## Nhiều den: trang lớn, nhiều khu vực
+
+Trang lớn thường có nhiều khu vực: trang quản trị, cửa hàng, blog... Mỗi khu vực có thể lấy component từ thư mục hoặc domain riêng, với cách cất riêng. Từ bản **2.1.0**, `RC.den()` tạo cho mỗi khu vực một hang riêng:
+
+```js
+const admin = RC.den({ name: 'admin', componentPath: 'admin/components/' })
+const shop = RC.den({
+  name: 'shop',
+  domain: 'https://cdn.example.com/',
+  componentPath: 'shop/',
+  cache: 'local',
+  cacheVersion: '3'
+})
+
+admin.drop('user-table', 'main', users)
+shop.swap('cart', 'sidebar', cart)
+shop.cleanDen() // chỉ dọn hang của shop, admin không bị ảnh hưởng
+```
+
+- Mỗi den có `name`, `drop`, `swap`, `forage`, `wash`, `cleanDen`, dùng giống hệt các hàm cùng tên của `RC`.
+- Den đặt riêng được `name`, `domain`, `componentPath`, `cache`, `cacheVersion`, `minifyComponent`, `escape`, `timeout`. Tuỳ chọn nào không ghi thì lấy theo `RC.configure()`.
+- `name` là phạm vi của den: cache, việc bỏ bản cũ khi đổi `cacheVersion` và `cleanDen` chỉ tác động trong phạm vi này, nên các den có `cacheVersion` khác nhau không xoá cache của nhau. Lỗi gửi về `onError` có thêm `info.den`. Không ghi `name` thì den lấy địa chỉ thư mục component làm tên. Hai den trùng tên dùng chung một hang.
+- `RC.drop`, `RC.swap`... vẫn dùng như cũ, chính là den mặc định đọc theo `RC.configure()`. `RC.cleanDen()` không có tham số thì dọn hang của mọi den.
+- Paw (Trick, Instinct, Mask) vẫn dùng chung cho cả trang. Muốn chia Trick theo khu vực, xem cách đặt tiền tố ở mục dưới.
+
+### Không dùng RC.den: cách làm trên bản 2.0
+
+Nếu vẫn dùng bản 2.0, hoặc thích giữ mọi thứ trong một hang, có 3 cách dưới đây. Chọn cách nào là tuỳ bạn, và có thể dùng kết hợp.
+
+**1. Thư mục con trong tên component.** Đơn giản nhất và đủ cho hầu hết trang:
+
+```js
+RC.configure({ componentPath: 'components/' })
+RC.drop('admin/user-table', 'main', users) // components/admin/user-table.html
+RC.drop('shop/cart', 'sidebar', cart)      // components/shop/cart.html
+RC.cleanDen('shop/cart')                   // bỏ riêng 1 component
+```
+
+Hạn chế: mọi khu vực chung một domain, một cách cất và một `cacheVersion`.
+
+**2. Đổi cấu hình ngay trước khi thả.** Dùng khi các khu vực nằm ở thư mục hoặc domain khác nhau:
+
+```js
+function inDen(options, fn) {
+  const saved = Object.assign({}, RC.config)
+  RC.configure(options)
+  try {
+    return fn()
+  } finally {
+    RC.configure(saved)
+  }
+}
+
+inDen({ componentPath: 'admin/components/' }, () => RC.drop('user-table', 'main', users))
+inDen({ domain: 'https://cdn.example.com/', componentPath: 'shop/' }, () => RC.drop('cart', 'sidebar', cart))
+```
+
+Bên trong `fn` chỉ gọi đồng bộ (không `await` trước `drop`). Địa chỉ component, `cache` và `timeout` được đọc ngay lúc gọi. Còn `escape` và `minifyComponent` được đọc lúc chèn, nên hãy để hai giá trị này giống nhau giữa các khu vực. Nếu dùng `cache: 'local'`, mọi khu vực phải chung một `cacheVersion`: ở bản 2.0, đổi `cacheVersion` sẽ xoá cache của các phiên bản khác. Lỗi này đã được sửa ở 2.1.0.
+
+**3. Đặt tiền tố cho tên Trick.** Cách này vẫn đúng ở bản 2.1, vì Paw luôn dùng chung cho cả trang:
+
+```js
+const offAdmin = RC.trick({
+  'admin:save': (d) => save(d.id),
+  'admin:remove': (d) => remove(d.id)
+})
+// <button data-rc-trick="admin:save" data-id="7">Lưu</button>
+
+offAdmin() // rời khu admin: gỡ cả nhóm Trick, hoặc RC.forget('admin:save') gỡ từng cái
+```
+
 ## Paw: bàn chân nhạy bén
 
 Khai báo hành động ngay trong HTML:
 
 ```html
 <article data-raccoon="r1" data-name="Bông">
-	<button data-rc-trick="feed" data-rc-about="Cho Bông ăn">Cho ăn</button>
+  <button data-rc-trick="feed" data-rc-about="Cho Bông ăn">Cho ăn</button>
 </article>
 ```
 
@@ -148,14 +220,14 @@ RC.instinct('feed', () => counter++)
 
 // Trick dạng hàm: nhận (detail, event)
 const off = RC.trick('feed', (detail, event) => {
-	// detail = { about: 'Cho Bông ăn', raccoon: 'r1', name: 'Bông' }
+  // detail = { about: 'Cho Bông ăn', raccoon: 'r1', name: 'Bông' }
 })
 off() // gỡ khi không cần nữa
 
 // Trick dạng object: chỉ dò đúng các thuộc tính khai báo trong details
 RC.trick('feed', {
-	details: { 'data-raccoon': '' },
-	enforce: (detail) => console.log(detail['data-raccoon']) // 'r1'
+  details: { 'data-raccoon': '' },
+  enforce: (detail) => console.log(detail['data-raccoon']) // 'r1'
 })
 
 // dạy nhiều Trick cùng lúc
@@ -206,9 +278,9 @@ Mỗi Instinct, Trick và mỗi lần thả component đều chạy trong vùng 
 
 ```js
 RC.configure({
-	onError: (error, info) => {
-		console.warn('Lỗi ở', info.type, info.name, error)
-	}
+  onError: (error, info) => {
+    console.warn('Lỗi ở', info.type, info.name, error)
+  }
 })
 ```
 
@@ -230,7 +302,7 @@ RC.configure({ componentPath: 'views/', mask: true })
 | `mask` | `false` | Bật / tắt Mask |
 | `domain` | `null` | Domain chứa component. `null` = dùng biến global `defaultDomain` nếu có, không thì trang hiện tại. Component trỏ ra ngoài domain này bị chặn |
 | `cacheVersion` | `''` | Phiên bản cache `'local'`. Đổi giá trị này mỗi khi sửa component: bản cũ đã cất sẽ bị bỏ |
-| `cachePrefix` | `'rc-den:'` | Tiền tố key cache. Key đầy đủ = tiền tố + phiên bản + URL của component |
+| `cachePrefix` | `'rc-den:'` | Tiền tố key cache. Key đầy đủ gồm tiền tố, tên den, phiên bản và URL của component |
 | `minifyComponent` | `false` | Xoá `\n`, `\t` khỏi component trước khi cất |
 | `trickAttribute` | `'data-rc-trick'` | Thuộc tính chứa tên Trick (một tên, hoặc mảng tên dò theo thứ tự) |
 | `aboutAttribute` | `'data-rc-about'` | Thuộc tính mô tả hành động |
@@ -242,7 +314,7 @@ RC.configure({ componentPath: 'views/', mask: true })
 
 ## Lưu ý
 
-- **Cache:** mặc định component chỉ được giữ trong bộ nhớ của trang, mở trang mới thì tải lại (trình duyệt vẫn tự cache theo HTTP), nên sửa component là người dùng thấy ngay. Nếu muốn cất lâu dài, đặt `cache: 'local'` và nhớ đổi `cacheVersion` mỗi lần sửa component. Key cache chứa URL đầy đủ nên các dự án khác nhau trên cùng domain không đè cache nhau.
+- **Cache:** mặc định component chỉ được giữ trong bộ nhớ của trang, mở trang mới thì tải lại (trình duyệt vẫn tự cache theo HTTP), nên sửa component là người dùng thấy ngay. Nếu muốn cất lâu dài, đặt `cache: 'local'` và nhớ đổi `cacheVersion` mỗi lần sửa component. Key cache chứa tên den và URL đầy đủ, nên các den và các dự án khác nhau trên cùng domain không đè cache nhau.
 - **Bảo mật:** `{{khoá}}` luôn được mã hoá HTML. Chỉ dùng `{{{khoá}}}` (hoặc `escape: false`) với dữ liệu bạn tin tưởng, vì HTML lạ chèn vào trang có thể mang `data-rc-trick` để gọi Trick của bạn. Component chỉ được tải từ đúng domain được phép.
 - **Bàn phím:** Trick đặt trên `<button>`, `<a>` dùng được bằng bàn phím sẵn. Trick đặt trên `<div>`, `<span>`... được thư viện tự thêm `tabindex="0"`, `role="button"` khi nạp trang và sau mỗi lần `drop` / `swap`. Nếu bạn tự chèn HTML bằng cách khác, hãy tự thêm hai thuộc tính này.
 - **Script trong component:** `<script>` nằm trong file component không được chạy (giới hạn của `insertAdjacentHTML`). Hãy viết logic thành Trick.
