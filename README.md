@@ -5,7 +5,7 @@
 Thư viện front-end tí hon: tha component HTML về **hang**, để **bàn chân** nhạy bén lo phần sự kiện.
 
 - **1 file**, không phụ thuộc thư viện nào, không cần build
-- Nạp component HTML từ server, cất vào `localStorage`, đổ dữ liệu vào `{{biến}}`
+- Nạp component HTML từ server, cất vào hang (bộ nhớ hoặc `localStorage`), đổ dữ liệu vào `{{biến}}` và tự mã hoá HTML cho an toàn
 - Gắn hành động bằng thuộc tính `data-rc-trick` trong HTML, không cần `addEventListener` cho từng nút
 - **Cô lập lỗi**: một Trick hỏng không kéo theo các Trick khác
 - Có bảng **Mask** soi node dưới con trỏ để gỡ lỗi giao diện
@@ -35,10 +35,10 @@ Thư viện front-end tí hon: tha component HTML về **hang**, để **bàn ch
 **Nhúng thẳng từ GitHub Pages (dễ nhất):** chọn phiên bản ở trang **[Phiên bản](https://trungctr.github.io/raccoon-piece/#releases)**, bấm *Chép thẻ nhúng* rồi dán vào trang.
 
 <!-- embed:start -->
-Bản mới nhất v1.2.0:
+Bản mới nhất v2.0.0:
 
 ```html
-<script src="https://trungctr.github.io/raccoon-piece/releases/1.2.0/raccoon-piece.js" integrity="sha384-diHC9nbpocNtTTHskmatELx+XRTzTHaH6/eLOCs700jXPOydmqGD52YN0uPiC2bo" crossorigin="anonymous"></script>
+<script src="https://trungctr.github.io/raccoon-piece/releases/2.0.0/raccoon-piece.js" integrity="sha384-9WSdzgYymgtvr9dlO7zPGyP9qic47/GUoXkfoNydsV9smT7JoDz3h+siKWbFisNH" crossorigin="anonymous"></script>
 ```
 <!-- embed:end -->
 
@@ -57,7 +57,7 @@ Danh sách phiên bản kèm mã `sha384` cũng có dạng JSON tại [`releases
 **Dùng với bundler** (Vite, webpack...): cài từ GitHub theo phiên bản rồi import. Gói có sẵn kiểu TypeScript.
 
 ```bash
-npm install github:trungctr/raccoon-piece#v1.2.0
+npm install github:trungctr/raccoon-piece#v2.0.0
 ```
 
 ```js
@@ -108,9 +108,10 @@ Vậy là đủ để dùng. Các phần dưới đây chỉ cần đọc khi b�
 
 `drop` / `swap` trả về `Promise<Element>`, bị reject nếu lỗi. Các component được tải song song nhưng luôn được chèn vào cùng một `target` **đúng theo thứ tự gọi**.
 
-**Template** chỉ có đúng một cú pháp `{{khoá}}`:
+**Template** chỉ có hai cú pháp:
 
-- `{{name}}`, `{{ name }}`: lấy `data.name`
+- `{{name}}`, `{{ name }}`: lấy `data.name`, **tự mã hoá HTML** nên an toàn với dữ liệu người dùng
+- `{{{name}}}`: chèn nguyên HTML, chỉ dùng với dữ liệu bạn tin tưởng
 - `{{user.name}}`: lấy dữ liệu lồng nhau `data.user.name`
 - giá trị `null` / `undefined` thành chuỗi rỗng; khoá không có trong dữ liệu được giữ nguyên
 - muốn lặp: truyền mảng vào `drop`; muốn ẩn hiện theo điều kiện: chuẩn bị sẵn dữ liệu (ví dụ `hidden: ok ? '' : 'hidden'`)
@@ -174,13 +175,14 @@ const Instincts = { feed: () => {} }
 | `RC.trick(name, fn)` | Dạy 1 Trick, hoặc truyền object `{ tên: trick }`. Trả về `off()` |
 | `RC.instinct(name, fn)` | Gắn 1 Instinct, hoặc truyền object `{ tên: hàm }`. Trả về `off()` |
 | `RC.forget(name)` | Gỡ cả Trick và Instinct của 1 tên |
+| `RC.legacy()` | Chế độ tương thích 1.x: hàm global cũ và thuộc tính `comptTarget` / `comptAbout` |
 | `RC.climb(node, attr)` | Leo cây DOM lấy giá trị thuộc tính (`attr` là tên hoặc mảng tên), `null` nếu không có |
 | `RC.wake()` / `RC.sleep()` | Gắn / gỡ Paw và Mask khỏi `document` |
 | `RC.paw(event)` / `RC.mask(event)` | Hàm xử lý sự kiện, dùng khi muốn tự gắn |
 
 ### Mask
 
-Đặt 1 node có id `rc-mask` (và CSS `position: absolute`) vào trang. Khi rê chuột, bảng hiện `data-rc-about`, tên Trick, thẻ, vị trí, kích thước của node dưới con trỏ. Tắt bằng `RC.configure({ mask: false })`.
+Công cụ gỡ lỗi, mặc định tắt. Đặt 1 node có id `rc-mask` (và CSS `position: absolute`) vào trang rồi bật bằng `RC.configure({ mask: true })`. Khi rê chuột, bảng hiện `data-rc-about`, tên Trick, thẻ, vị trí, kích thước của node dưới con trỏ.
 
 ## Cô lập lỗi
 
@@ -203,23 +205,23 @@ RC.configure({
 Mọi tuỳ chọn đều có giá trị mặc định hợp lý, chỉ đổi khi cần:
 
 ```js
-RC.configure({ componentPath: 'views/', cacheVersion: '2' })
+RC.configure({ componentPath: 'views/', mask: true })
 ```
 
 | Khoá | Mặc định | Mô tả |
 |---|---|---|
 | `componentPath` | `'components/'` | Thư mục chứa component, tương đối theo trang hiện tại |
-| `cacheVersion` | `''` | Phiên bản cache. Đổi giá trị này mỗi khi sửa component: bản cũ đã cất sẽ bị bỏ |
-| `escape` | `false` | Mã hoá ký tự HTML trong dữ liệu trước khi đổ vào `{{khoá}}` |
+| `cache` | `'memory'` | Nơi cất component: `'memory'` (bộ nhớ của trang), `'local'` (`localStorage`, dùng lại giữa các lần mở trang) hoặc `false` |
+| `escape` | `true` | Mã hoá ký tự HTML trong `{{khoá}}`. `{{{khoá}}}` luôn chèn nguyên HTML |
 | `onError` | in ra `console.error` | Hàm `(error, info)` nhận mọi lỗi. `info.type` là `'trick'`, `'instinct'` hoặc `'den'` |
 | `trigger` | `'click'` | Sự kiện kích hoạt Paw (`'mousedown'`, `'pointerdown'`...). Với mousedown / pointerdown chỉ nhận chuột trái |
-| `mask` | `true` | Bật / tắt Mask |
+| `mask` | `false` | Bật / tắt Mask |
 | `domain` | `null` | Domain chứa component. `null` = dùng biến global `defaultDomain` nếu có, không thì trang hiện tại. Component trỏ ra ngoài domain này bị chặn |
-| `cache` | `true` | Cất component vào `localStorage` |
+| `cacheVersion` | `''` | Phiên bản cache `'local'`. Đổi giá trị này mỗi khi sửa component: bản cũ đã cất sẽ bị bỏ |
 | `cachePrefix` | `'rc-den:'` | Tiền tố key cache. Key đầy đủ = tiền tố + phiên bản + URL của component |
 | `minifyComponent` | `false` | Xoá `\n`, `\t` khỏi component trước khi cất |
-| `trickAttribute` | `['data-rc-trick', 'comptTarget']` | Thuộc tính chứa tên Trick, dò theo thứ tự |
-| `aboutAttribute` | `['data-rc-about', 'comptAbout']` | Thuộc tính mô tả hành động |
+| `trickAttribute` | `'data-rc-trick'` | Thuộc tính chứa tên Trick (một tên, hoặc mảng tên dò theo thứ tự) |
+| `aboutAttribute` | `'data-rc-about'` | Thuộc tính mô tả hành động |
 | `defaultDetails` | `[]` | Thuộc tính (không phải `data-*`) luôn đưa vào `detail` |
 | `maskNodeId` | `'rc-mask'` | Id của node bảng Mask |
 | `timeout` | `10000` | Thời gian tối đa (ms) để tải 1 component, quá thì huỷ và báo lỗi. `0` = chờ mãi |
@@ -228,16 +230,36 @@ RC.configure({ componentPath: 'views/', cacheVersion: '2' })
 
 ## Lưu ý
 
-- **Cache:** component đã cất sẽ không được tải lại. Mỗi lần sửa component, hãy đổi `cacheVersion`. Khi đang phát triển có thể đặt `cache: false`. Key cache chứa URL đầy đủ nên các dự án khác nhau trên cùng domain không đè cache nhau.
-- **Bảo mật:** mặc định dữ liệu được đổ thẳng vào HTML. Nếu dữ liệu đến từ người dùng, hãy bật `escape: true`. Điều này càng quan trọng vì HTML bị chèn vào có thể mang `data-rc-trick` để gọi Trick của bạn.
+- **Cache:** mặc định component chỉ được giữ trong bộ nhớ của trang, mở trang mới thì tải lại (trình duyệt vẫn tự cache theo HTTP), nên sửa component là người dùng thấy ngay. Nếu muốn cất lâu dài, đặt `cache: 'local'` và nhớ đổi `cacheVersion` mỗi lần sửa component. Key cache chứa URL đầy đủ nên các dự án khác nhau trên cùng domain không đè cache nhau.
+- **Bảo mật:** `{{khoá}}` luôn được mã hoá HTML. Chỉ dùng `{{{khoá}}}` (hoặc `escape: false`) với dữ liệu bạn tin tưởng, vì HTML lạ chèn vào trang có thể mang `data-rc-trick` để gọi Trick của bạn. Component chỉ được tải từ đúng domain được phép.
 - **Bàn phím:** Trick đặt trên `<button>`, `<a>` dùng được bằng bàn phím sẵn. Trick đặt trên `<div>`, `<span>`... được thư viện tự thêm `tabindex="0"`, `role="button"` khi nạp trang và sau mỗi lần `drop` / `swap`. Nếu bạn tự chèn HTML bằng cách khác, hãy tự thêm hai thuộc tính này.
 - **Script trong component:** `<script>` nằm trong file component không được chạy (giới hạn của `insertAdjacentHTML`). Hãy viết logic thành Trick.
 - **`file://`:** trình duyệt chặn `fetch` khi mở file trực tiếp, hãy chạy qua web server.
 - **Chỉ chạy trên trình duyệt.** Khi `require` trong Node.js (ví dụ lúc render phía server), thư viện không làm gì cả.
 
+## Nâng cấp từ 1.x lên 2.0
+
+Bản 2.0 đổi 4 giá trị mặc định cho an toàn và gọn hơn:
+
+| Thay đổi | Muốn giữ như 1.x |
+|---|---|
+| `{{khoá}}` tự mã hoá HTML | dùng `{{{khoá}}}` cho chỗ cần chèn HTML, hoặc `escape: false` |
+| Cache mặc định chỉ trong bộ nhớ | `cache: 'local'` (kèm `cacheVersion`) |
+| Mask mặc định tắt | `mask: true` |
+| Không tự tạo hàm global cũ và không nhận `comptTarget` / `comptAbout` | gọi `RC.legacy()` |
+
+Giữ nguyên toàn bộ hành vi 1.x chỉ với 2 dòng:
+
+```js
+RC.legacy()
+RC.configure({ escape: false, cache: 'local', mask: true })
+```
+
+Hoặc tiếp tục dùng link nhúng của bản 1.x: link theo phiên bản không bao giờ thay đổi.
+
 ## Tên cũ
 
-Các tên cũ vẫn dùng được, để code viết theo API trước đó không phải sửa:
+Các tên cũ vẫn dùng được trên `RC`, để code viết theo API trước đó không phải sửa:
 
 | Tên cũ | Tên mới |
 |---|---|
@@ -254,7 +276,7 @@ Các tên cũ vẫn dùng được, để code viết theo API trước đó kh�
 | `start` / `stop` | `RC.wake` / `RC.sleep` |
 | `comptTarget` / `comptAbout` | `data-rc-trick` / `data-rc-about` |
 
-`addComponent`, `fetchComponent`, `observation`, `invoke` cũng có sẵn dưới dạng hàm global.
+Các hàm global `addComponent`, `fetchComponent`, `observation`, `invoke` và thuộc tính `comptTarget` / `comptAbout` chỉ có sau khi gọi `RC.legacy()`.
 
 ## Phát triển
 

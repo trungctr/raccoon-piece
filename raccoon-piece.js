@@ -1,5 +1,5 @@
 /*
- * RACCOON PIECE 🦝 v1.2.0
+ * RACCOON PIECE 🦝 v2.0.0
  * Thư viện front-end tí hon, không phụ thuộc thư viện khác, gồm 2 phần:
  *   1. Den (hang) - tha component HTML từ server về, cất vào hang (localStorage)
  *                   và "rửa" chúng cùng dữ liệu vào các chỗ {{biến}}
@@ -20,7 +20,8 @@
  *   RC.drop('user-card', 'list', { name: 'Minh' }, 'afterbegin') // thêm vào đầu #list
  *   RC.swap('user-card', 'list', { name: 'Hoa' })                // dọn #list rồi thêm
  *   RC.drop('user-card', 'list', [{ name: 'A' }, { name: 'B' }]) // mảng: thả lần lượt từng phần tử
- *   // template hỗ trợ {{user.name}} để lấy dữ liệu lồng nhau
+ *   // template: {{name}} được mã hoá HTML (an toàn), {{{html}}} chèn nguyên HTML,
+ *   // {{user.name}} lấy dữ liệu lồng nhau
  *
  *   // PAW: khai báo hành động trong HTML
  *   <div data-rc-trick="openChat" data-rc-about="Mở chat" data-user-id="u1">
@@ -42,8 +43,11 @@
  *
  *   // Trick trên <div>, <span> tự nhận tabindex + role="button" để dùng được bằng Enter / Space
  *
- *   // cấu hình; đổi cacheVersion mỗi khi sửa component để người dùng nhận bản mới
- *   RC.configure({ componentPath: 'views/', cacheVersion: '2', mask: false })
+ *   // cấu hình
+ *   RC.configure({ componentPath: 'views/', mask: true })
+ *
+ *   // chạy code viết cho bản 1.x: tạo lại các hàm global và nhận comptTarget / comptAbout
+ *   RC.legacy()
  * ------------------------------------------------------------------------
  */
 /* global Tricks, Instincts, Spells, Mantras, defaultDomain, module */
@@ -53,7 +57,7 @@
 	// thư viện chỉ chạy trên trình duyệt
 	if (!window || !document) return
 
-	const VERSION = '1.2.0'
+	const VERSION = '2.0.0'
 
 	/* =====================================================================
 	 * CẤU HÌNH
@@ -64,7 +68,7 @@
 	 * @type {{
 	 *   domain: ?string,
 	 *   componentPath: string,
-	 *   cache: boolean,
+	 *   cache: 'memory'|'local'|boolean,
 	 *   cacheVersion: string,
 	 *   cachePrefix: string,
 	 *   minifyComponent: boolean,
@@ -87,29 +91,32 @@
 		domain: null,
 		// thư mục chứa các file component (.html), tương đối theo domain / trang hiện tại
 		componentPath: 'components/',
-		// true = cất component vào localStorage, lần sau không cần tải lại
-		cache: true,
-		// phiên bản cache; đổi giá trị này khi sửa component để bỏ bản cũ đã cất
+		// nơi cất component đã tải:
+		//   'memory' = giữ trong bộ nhớ của trang, tải lại khi mở trang mới (trình duyệt tự cache theo HTTP)
+		//   'local'  = cất vào localStorage, dùng lại giữa các lần mở trang; nhớ đổi cacheVersion khi sửa component
+		//   false    = không cất, lần nào cũng tải
+		cache: 'memory',
+		// phiên bản cache 'local'; đổi giá trị này khi sửa component để bỏ bản cũ đã cất
 		cacheVersion: '',
 		// tiền tố key cache trong localStorage (key = tiền tố + phiên bản + URL đầy đủ của component)
 		cachePrefix: 'rc-den:',
 		// true = xoá \n và \t khỏi component trước khi cất
 		minifyComponent: false,
-		// true = mã hoá ký tự HTML trong dữ liệu trước khi đổ vào {{biến}}
-		escape: false,
+		// true = mã hoá ký tự HTML trong dữ liệu đổ vào {{khoá}}; {{{khoá}}} luôn chèn nguyên HTML
+		escape: true,
 		// sự kiện kích hoạt Paw: 'click', 'mousedown', 'pointerdown'...
 		// với mousedown / pointerdown chỉ nhận nút chuột chính
 		trigger: 'click',
-		// thuộc tính chỉ định tên Trick / Instinct, dò lần lượt theo thứ tự
-		trickAttribute: ['data-rc-trick', 'comptTarget'],
+		// thuộc tính chỉ định tên Trick / Instinct (một tên, hoặc mảng tên dò theo thứ tự)
+		trickAttribute: 'data-rc-trick',
 		// thuộc tính mô tả hành động, dùng cho detail.about và bảng Mask
-		aboutAttribute: ['data-rc-about', 'comptAbout'],
+		aboutAttribute: 'data-rc-about',
 		// các thuộc tính (không phải data-*) luôn được dò và đưa vào detail của Trick dạng hàm
 		defaultDetails: [],
 		// id của node hiển thị bảng Mask khi rê chuột
 		maskNodeId: 'rc-mask',
-		// bật / tắt bảng Mask
-		mask: true,
+		// bật / tắt bảng Mask (công cụ gỡ lỗi)
+		mask: false,
 		// in log ra console
 		log: false,
 		// thời gian tối đa (ms) để tải 1 component, quá thì báo lỗi; 0 = chờ mãi
@@ -348,6 +355,18 @@
 	/** Các component đang được tha về, tránh tải trùng khi gọi nhiều lần cùng lúc. */
 	const foraging = {}
 
+	/** Hang trong bộ nhớ (cache: 'memory'): URL -> template. */
+	const memory = new Map()
+
+	/**
+	 * Kiểu cất component đang dùng.
+	 * @returns {'memory'|'local'|false} true được hiểu là 'local' như ở bản 1.x
+	 */
+	function cacheMode() {
+		if (config.cache === true) return 'local'
+		return config.cache === 'local' || config.cache === 'memory' ? config.cache : false
+	}
+
 	/** Đánh dấu khoá không có trong dữ liệu. */
 	const MISSING = {}
 
@@ -370,28 +389,32 @@
 
 	/**
 	 * "Rửa" template cùng dữ liệu: thay các chỗ {{khoá}} bằng data[khoá].
+	 *   - {{khoá}}: mã hoá ký tự HTML (khi escape = true, mặc định)
+	 *   - {{{khoá}}}: chèn nguyên HTML, chỉ dùng với dữ liệu bạn tin tưởng
 	 * Hỗ trợ khoá lồng nhau {{user.name}}. Giá trị null / undefined thành chuỗi rỗng.
-	 * Các {{khoá}} không có trong data được giữ nguyên.
+	 * Các khoá không có trong data được giữ nguyên.
 	 * @param {string} template - chuỗi HTML chứa các {{khoá}}
 	 * @param {Object} [data] - dữ liệu đổ vào template
-	 * @param {boolean} [escape=config.escape] - true = mã hoá ký tự HTML trong dữ liệu
+	 * @param {boolean} [escape=config.escape] - true = mã hoá ký tự HTML trong {{khoá}}
 	 * @returns {string} HTML đã đổ dữ liệu
 	 * @example RC.wash('<b>{{name}}</b>', { name: 'Bông' }) // '<b>Bông</b>'
 	 * @example RC.wash('{{user.name}}', { user: { name: 'Mochi' } }) // 'Mochi'
+	 * @example RC.wash('{{{icon}}}', { icon: '<i>🦝</i>' }) // '<i>🦝</i>'
 	 */
 	function wash(template, data, escape = config.escape) {
 		if (!data) return template
-		return template.replace(/\{\{([^{}]+)\}\}/g, function (match, key) {
-			const value = pick(data, key.trim())
+		return template.replace(/\{\{\{([^{}]+)\}\}\}|\{\{([^{}]+)\}\}/g, function (match, raw, key) {
+			const value = pick(data, (raw !== undefined ? raw : key).trim())
 			if (value === MISSING) return match
 			const text = value === null || value === undefined ? '' : String(value)
-			return escape ? escapeHtml(text) : text
+			return raw === undefined && escape ? escapeHtml(text) : text
 		})
 	}
 
 	/**
-	 * Tha template của component về: lấy trong hang (cache) nếu có, nếu không thì
-	 * tải từ server (domain + componentPath + name + '.html') rồi cất vào hang.
+	 * Tha template của component về: lấy trong hang (bộ nhớ hoặc localStorage, theo
+	 * config.cache) nếu có, nếu không thì tải từ server (domain + componentPath +
+	 * name + '.html') rồi cất vào hang.
 	 * @param {string} name - tên component (tên file không có .html)
 	 * @returns {Promise<string>} template HTML của component
 	 * @example RC.forage('user-card').then((html) => console.log(html))
@@ -404,7 +427,9 @@
 			return Promise.reject(error)
 		}
 		const key = cacheKey(url)
-		if (config.cache) {
+		const mode = cacheMode()
+		if (mode === 'memory' && memory.has(url)) return Promise.resolve(memory.get(url))
+		if (mode === 'local') {
 			pruneDen()
 			const cached = cacheGet(key)
 			if (cached !== null) return Promise.resolve(cached)
@@ -422,7 +447,8 @@
 				if (config.minifyComponent) {
 					html = html.replaceAll('\n', '').replaceAll('\t', '')
 				}
-				if (config.cache) cacheSet(key, html)
+				if (mode === 'memory') memory.set(url, html)
+				if (mode === 'local') cacheSet(key, html)
 				return html
 			})
 			.finally(function () {
@@ -520,14 +546,19 @@
 	}
 
 	/**
-	 * Dọn hang: xoá component đã cất trong localStorage.
+	 * Dọn hang: xoá component đã cất (cả trong bộ nhớ lẫn localStorage).
 	 * @param {string} [name] - tên component cần xoá; bỏ trống để dọn cả hang
 	 * @example RC.cleanDen()            // dọn cả hang
 	 * @example RC.cleanDen('user-card') // chỉ bỏ 1 component
 	 */
 	function cleanDen(name) {
 		try {
-			if (name) return window.localStorage.removeItem(cacheKey(denUrl(name)))
+			if (name) {
+				const url = denUrl(name)
+				memory.delete(url)
+				return window.localStorage.removeItem(cacheKey(url))
+			}
+			memory.clear()
 			Object.keys(window.localStorage)
 				.filter(function (k) {
 					return k.indexOf(config.cachePrefix) === 0
@@ -889,6 +920,29 @@
 		awake = false
 	}
 
+	/**
+	 * Chế độ tương thích bản 1.x: tạo các hàm global addComponent, fetchComponent,
+	 * observation, invoke, và nhận thêm thuộc tính comptTarget / comptAbout.
+	 * Muốn giữ nguyên toàn bộ hành vi cũ, gọi thêm:
+	 *   RC.configure({ escape: false, cache: 'local', mask: true })
+	 * @returns {Object} RC
+	 * @example RC.legacy()
+	 */
+	function legacy() {
+		const add = function (key, name) {
+			const list = toList(config[key])
+			if (list.indexOf(name) < 0) config[key] = list.concat(name)
+		}
+		add('trickAttribute', 'comptTarget')
+		add('aboutAttribute', 'comptAbout')
+		window.addComponent = drop
+		window.fetchComponent = swap
+		window.observation = observation
+		window.invoke = paw
+		befriendPage()
+		return RC
+	}
+
 	/* =====================================================================
 	 * XUẤT RA NGOÀI
 	 * ===================================================================== */
@@ -909,13 +963,14 @@
 		trick: trick,
 		instinct: instinct,
 		forget: forget,
+		legacy: legacy,
 		climb: climb,
 		paw: paw,
 		mask: mask,
 		wake: wake,
 		sleep: sleep,
 
-		// tên cũ, giữ để code cũ vẫn chạy
+		// tên cũ, giữ để code cũ vẫn chạy (hàm global cũ: gọi RC.legacy())
 		loadComponent: forage,
 		render: wash,
 		addComponent: drop,
@@ -932,11 +987,6 @@
 
 	window.RC = RC
 	window.RaccoonPiece = RC
-	// hàm global theo tên cũ
-	window.addComponent = drop
-	window.fetchComponent = swap
-	window.observation = observation
-	window.invoke = paw
 
 	// cho bundler (webpack, Vite...): import RC from 'raccoon-piece'
 	if (typeof module === 'object' && module && module.exports) module.exports = RC

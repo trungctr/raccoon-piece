@@ -1,6 +1,21 @@
 {
-	"latest": "1.2.0",
+	"latest": "2.0.0",
 	"versions": [
+		{
+			"version": "2.0.0",
+			"date": "2026-12-12",
+			"url": "https://trungctr.github.io/raccoon-piece/releases/2.0.0/raccoon-piece.js",
+			"sha384": "sha384-9WSdzgYymgtvr9dlO7zPGyP9qic47/GUoXkfoNydsV9smT7JoDz3h+siKWbFisNH",
+			"size": 36038,
+			"notes": [
+				"{{khoá}} tự mã hoá HTML (escape: true); thêm {{{khoá}}} để chèn nguyên HTML",
+				"Cache mặc định chỉ trong bộ nhớ của trang (cache: 'memory'); cache: 'local' để cất vào localStorage như trước",
+				"Mask mặc định tắt (mask: false)",
+				"Không tự tạo hàm global addComponent, fetchComponent, observation, invoke và không nhận comptTarget / comptAbout; gọi RC.legacy() để bật lại",
+				"RC.legacy(): chế độ tương thích 1.x",
+				"Đánh dấu @deprecated cho các tên cũ trong file kiểu TypeScript"
+			]
+		},
 		{
 			"version": "1.2.0",
 			"date": "2026-12-12",

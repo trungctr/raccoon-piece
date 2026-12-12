@@ -54,10 +54,10 @@
 				<p>
 					Mỗi thẻ gấu mèo bên dưới là file
 					<code>demo/den/raccoon-card.html</code>. Lần đầu,
-					<code>RC.forage()</code> tha file về và cất vào hang
-					(<code>localStorage</code>). Những lần sau lấy thẳng trong hang,
-					không cần tải lại. <code>RC.wash()</code> đổ dữ liệu vào các chỗ
-					<code>{{name}}</code>, <code>{{hobby}}</code>.
+					<code>RC.forage()</code> tha file về và cất vào hang. Demo này cất vào
+					<code>localStorage</code> (<code>cache: 'local'</code>), nên những lần sau lấy thẳng
+					trong hang, không cần tải lại. <code>RC.wash()</code> đổ dữ liệu vào các chỗ
+					<code>{{name}}</code>, <code>{{hobby}}</code> và tự mã hoá HTML cho an toàn.
 				</p>
 
 				<div class="toolbar">
@@ -90,7 +90,7 @@
 
 				<div class="pack" id="pack"></div>
 
-				<pre class="code"><code>RC.configure({ componentPath: 'demo/den/' })
+				<pre class="code"><code>RC.configure({ componentPath: 'demo/den/', cache: 'local' })
 
 RC.drop('raccoon-card', 'pack', { id: 'raccoon-1', name: 'Bông', hobby: 'Rửa táo' })
 RC.drop('raccoon-card', 'pack', data, 'afterbegin') // thêm vào đầu
@@ -202,7 +202,7 @@ off() // gỡ Trick khi không cần nữa</code></pre>
 				<p>Chép thẻ nhúng ở mục <a href="#releases">Phiên bản</a>, hoặc tải <code>raccoon-piece.js</code> về rồi nhúng vào trang. Xong.</p>
 				<pre class="code"><code>&lt;script src="raccoon-piece.js"&gt;&lt;/script&gt;
 &lt;script&gt;
-  RC.configure({ componentPath: 'components/', cacheVersion: '1' })
+  RC.configure({ componentPath: 'components/' })
 
   RC.trick('hello', (detail) =&gt; alert('Xin chào ' + detail.name))
 &lt;/script&gt;

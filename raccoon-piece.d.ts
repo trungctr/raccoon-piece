@@ -1,4 +1,4 @@
-// Kiểu TypeScript cho Raccoon Piece 1.2.0
+// Kiểu TypeScript cho Raccoon Piece 2.0.0
 // Dùng được cả khi nhúng bằng <script> (biến global RC) lẫn khi import qua bundler.
 
 declare const RC: RC.API
@@ -31,7 +31,8 @@ declare namespace RC {
 	interface Config {
 		domain: string | null
 		componentPath: string
-		cache: boolean
+		/** 'memory' (mặc định), 'local' (localStorage) hoặc false. true = 'local'. */
+		cache: 'memory' | 'local' | boolean
 		cacheVersion: string
 		cachePrefix: string
 		minifyComponent: boolean
@@ -71,6 +72,8 @@ declare namespace RC {
 		instinct(name: string, instinct: Instinct): () => void
 		instinct(instincts: Record<string, Instinct>): () => void
 		forget(name: string): void
+		/** Chế độ tương thích 1.x: hàm global cũ và thuộc tính comptTarget / comptAbout. */
+		legacy(): API
 		climb(node: Element, attr: string | string[]): string | null
 		paw(event: Event): void
 		mask(event: MouseEvent): void
@@ -78,18 +81,29 @@ declare namespace RC {
 		sleep(): void
 
 		// tên cũ
+		/** @deprecated dùng forage */
 		loadComponent: API['forage']
+		/** @deprecated dùng wash */
 		render: API['wash']
+		/** @deprecated dùng drop */
 		addComponent: API['drop']
+		/** @deprecated dùng swap */
 		fetchComponent: API['swap']
+		/** @deprecated dùng cleanDen */
 		clearComponentCache: API['cleanDen']
+		/** @deprecated dùng trick */
 		spell: API['trick']
+		/** @deprecated dùng instinct */
 		mantra: API['instinct']
-		/** Bản cũ của climb: trả về 'n/a' thay cho null. */
+		/** @deprecated dùng climb (bản cũ trả về 'n/a' thay cho null) */
 		observation(node: Element, attr: string | string[]): string
+		/** @deprecated dùng paw */
 		invoke: API['paw']
+		/** @deprecated dùng mask */
 		inspect: API['mask']
+		/** @deprecated dùng wake */
 		start: API['wake']
+		/** @deprecated dùng sleep */
 		stop: API['sleep']
 	}
 }

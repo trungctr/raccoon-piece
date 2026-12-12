@@ -8,9 +8,8 @@
 
 	RC.configure({
 		componentPath: 'demo/den/', // component của demo nằm trong demo/den/
-		cacheVersion: '1', // tăng số này mỗi khi sửa file trong demo/den/
-		escape: true, // dữ liệu được mã hoá HTML trước khi đổ vào template
-		mask: false // Mask tắt sẵn, bật bằng nút trong mục Mask
+		cache: 'local', // cất component vào localStorage để thấy "hang" hoạt động
+		cacheVersion: '2', // tăng số này mỗi khi sửa file trong demo/den/
 	})
 
 	/** Danh sách gấu mèo để nhận nuôi. */

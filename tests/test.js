@@ -45,8 +45,9 @@
 		eq(RC.wash('{{user.name}}/{{user.age}}', { user: { name: 'Bông' } }), 'Bông/{{user.age}}')
 	})
 
-	await test('wash: escape mã hoá HTML', () => {
-		eq(RC.wash('{{x}}', { x: '<b>"' }, true), '&lt;b&gt;&quot;')
+	await test('wash: mặc định mã hoá HTML, {{{x}}} chèn nguyên', () => {
+		eq(RC.wash('{{x}}|{{{x}}}', { x: '<b>"' }), '&lt;b&gt;&quot;|<b>"')
+		eq(RC.wash('{{x}}', { x: '<b>' }, false), '<b>')
 	})
 
 	await test('drop: chèn đúng thứ tự gọi dù file tải xong lệch nhau', async () => {
@@ -80,16 +81,23 @@
 		eq(errors, ['den:item', 'den:khong-co-file'])
 	})
 
-	await test('cache: key có phiên bản + URL, bỏ bản cũ, không đụng dữ liệu khác', async () => {
+	await test('cache mặc định: chỉ trong bộ nhớ, không ghi localStorage', async () => {
+		RC.cleanDen()
+		await RC.forage('item')
+		eq(Object.keys(localStorage), [])
+	})
+
+	await test("cache 'local': key có phiên bản + URL, bỏ bản cũ, không đụng dữ liệu khác", async () => {
 		localStorage.setItem('rc-den:cu:http://x/y.html', 'cũ')
 		localStorage.setItem('cua-app-khac', 'giữ')
-		RC.configure({ cacheVersion: '7' })
+		RC.configure({ cache: 'local', cacheVersion: '7' })
 		await RC.forage('item')
 		const keys = Object.keys(localStorage).sort()
 		eq(keys, ['cua-app-khac', 'rc-den:7:' + new URL('fixtures/item.html', document.baseURI).href])
 	})
 
 	await test('cache: lần sau lấy trong hang, không tải lại', async () => {
+		RC.cleanDen()
 		let fetches = 0
 		const realFetch = window.fetch
 		window.fetch = function () {
@@ -238,14 +246,22 @@
 		eq([RC.climb(b, 'data-x'), RC.climb(b, 'data-y'), RC.observation(b, 'data-y')], ['1', null, 'n/a'])
 	})
 
-	await test('tên cũ vẫn dùng được', () => {
+	await test('không tạo hàm global cũ cho tới khi gọi RC.legacy()', () => {
+		eq([typeof window.addComponent, typeof window.invoke], ['undefined', 'undefined'])
+	})
+
+	await test('RC.legacy(): hàm global cũ và comptTarget dùng được', () => {
+		let got
+		const off = RC.trick('t-legacy', (d) => (got = d.about))
+		sandbox.innerHTML = '<button comptTarget="t-legacy" comptAbout="cũ">x</button>'
+		click(sandbox.querySelector('button'))
+		const before = got
+		RC.legacy()
+		click(sandbox.querySelector('button'))
+		off()
+		eq([before, got], [undefined, 'cũ'])
 		eq(
-			[
-				RC.addComponent === RC.drop,
-				RC.spell === RC.trick,
-				window.addComponent === RC.drop,
-				window.RaccoonPiece === RC
-			],
+			[RC.addComponent === RC.drop, RC.spell === RC.trick, window.addComponent === RC.drop, window.RaccoonPiece === RC],
 			[true, true, true, true]
 		)
 	})
@@ -338,7 +354,8 @@
 		eq(ran, [])
 	})
 
-	await test('mask: chỉ nghe chuột khi bật', () => {
+	await test('mask: mặc định tắt, chỉ nghe chuột khi bật', () => {
+		eq(RC.config.mask, false)
 		sandbox.innerHTML = '<div id="rc-mask"></div><p data-rc-about="đoạn văn">x</p>'
 		const panel = document.getElementById('rc-mask')
 		const move = () => sandbox.querySelector('p').dispatchEvent(new MouseEvent('mousemove', { bubbles: true }))
