@@ -1,5 +1,5 @@
 /*
- * RACCOON PIECE 🦝 v1.0.0
+ * RACCOON PIECE 🦝 v1.1.0
  * Thư viện front-end tí hon, không phụ thuộc thư viện khác, gồm 2 phần:
  *   1. Den (hang) - tha component HTML từ server về, cất vào hang (localStorage)
  *                   và "rửa" chúng cùng dữ liệu vào các chỗ {{biến}}
@@ -19,6 +19,8 @@
  *   RC.drop('user-card', 'list', { name: 'Lan' })                // thêm vào cuối #list
  *   RC.drop('user-card', 'list', { name: 'Minh' }, 'afterbegin') // thêm vào đầu #list
  *   RC.swap('user-card', 'list', { name: 'Hoa' })                // dọn #list rồi thêm
+ *   RC.drop('user-card', 'list', [{ name: 'A' }, { name: 'B' }]) // mảng: thả lần lượt từng phần tử
+ *   // template hỗ trợ {{user.name}} để lấy dữ liệu lồng nhau
  *
  *   // PAW: khai báo hành động trong HTML
  *   <div data-rc-trick="openChat" data-rc-about="Mở chat" data-user-id="u1">
@@ -28,7 +30,10 @@
  *   // Instinct: hàm không tham số, luôn chạy trước Trick cùng tên
  *   RC.instinct('openChat', () => {...})
  *   // Trick dạng hàm: nhận detail gồm about + mọi data-* trên đường leo
- *   RC.trick('openChat', (detail, event) => console.log(detail.userId))
+ *   // thuộc tính không tìm thấy thì không có trong detail (undefined)
+ *   const off = RC.trick('openChat', (detail, event) => console.log(detail.userId))
+ *   off()                 // gỡ Trick vừa dạy
+ *   RC.forget('openChat') // hoặc quên hẳn Trick và Instinct theo tên
  *   // Trick dạng object: chỉ nhận đúng các thuộc tính khai báo trong details
  *   RC.trick('openChat', { details: { 'data-user-id': '' }, enforce: (d) => {...} })
  *
@@ -39,11 +44,14 @@
  *   RC.configure({ componentPath: 'views/', cacheVersion: '2', mask: false })
  * ------------------------------------------------------------------------
  */
-/* global Tricks, Instincts, Spells, Mantras, defaultDomain */
+/* global Tricks, Instincts, Spells, Mantras, defaultDomain, module */
 ;(function (window, document) {
 	'use strict'
 
-	const VERSION = '1.0.0'
+	// thư viện chỉ chạy trên trình duyệt
+	if (!window || !document) return
+
+	const VERSION = '1.1.0'
 
 	/* =====================================================================
 	 * CẤU HÌNH
@@ -300,20 +308,44 @@
 	/** Các component đang được tha về, tránh tải trùng khi gọi nhiều lần cùng lúc. */
 	const foraging = {}
 
+	/** Đánh dấu khoá không có trong dữ liệu. */
+	const MISSING = {}
+
+	/**
+	 * Lấy giá trị theo khoá, hỗ trợ khoá lồng nhau dạng 'user.name'.
+	 * @param {Object} data - dữ liệu
+	 * @param {string} key - khoá, hoặc đường dẫn khoá nối bằng dấu chấm
+	 * @returns {*} giá trị, hoặc MISSING nếu không có
+	 */
+	function pick(data, key) {
+		if (has(data, key)) return data[key]
+		const parts = key.split('.')
+		let value = data
+		for (let i = 0; i < parts.length; i++) {
+			if (value === null || typeof value !== 'object' || !has(value, parts[i])) return MISSING
+			value = value[parts[i]]
+		}
+		return value
+	}
+
 	/**
 	 * "Rửa" template cùng dữ liệu: thay các chỗ {{khoá}} bằng data[khoá].
+	 * Hỗ trợ khoá lồng nhau {{user.name}}. Giá trị null / undefined thành chuỗi rỗng.
 	 * Các {{khoá}} không có trong data được giữ nguyên.
 	 * @param {string} template - chuỗi HTML chứa các {{khoá}}
 	 * @param {Object} [data] - dữ liệu đổ vào template
 	 * @param {boolean} [escape=config.escape] - true = mã hoá ký tự HTML trong dữ liệu
 	 * @returns {string} HTML đã đổ dữ liệu
 	 * @example RC.wash('<b>{{name}}</b>', { name: 'Bông' }) // '<b>Bông</b>'
+	 * @example RC.wash('{{user.name}}', { user: { name: 'Mochi' } }) // 'Mochi'
 	 */
 	function wash(template, data, escape = config.escape) {
 		if (!data) return template
 		return template.replace(/\{\{([^{}]+)\}\}/g, function (match, key) {
-			if (!has(data, key)) return match
-			return escape ? escapeHtml(data[key]) : String(data[key])
+			const value = pick(data, key.trim())
+			if (value === MISSING) return match
+			const text = value === null || value === undefined ? '' : String(value)
+			return escape ? escapeHtml(text) : text
 		})
 	}
 
@@ -365,7 +397,7 @@
 	 * Tha component về, rửa cùng dữ liệu rồi chèn vào node đích theo thứ tự gọi.
 	 * @param {string} name - tên component
 	 * @param {string|Element} target - id hoặc node cha nơi chứa component
-	 * @param {Object} [data] - dữ liệu đổ vào component
+	 * @param {Object|Object[]} [data] - dữ liệu đổ vào component; mảng = mỗi phần tử 1 bản
 	 * @param {InsertPosition} mode - vị trí chèn
 	 * @param {boolean} replace - true = dọn trống node đích ngay trước khi chèn
 	 * @returns {Promise<Element>} node đích; bị reject nếu lỗi (lỗi cũng được báo về onError)
@@ -389,7 +421,14 @@
 					throw new Error('không tìm thấy node ' + target + ' cho component ' + name)
 				}
 				if (replace) node.replaceChildren()
-				node.insertAdjacentHTML(mode, wash(html, data))
+				const content = Array.isArray(data)
+					? data
+							.map(function (item) {
+								return wash(html, item)
+							})
+							.join('')
+					: wash(html, data)
+				node.insertAdjacentHTML(mode, content)
 				log('drop:', name, '->', target)
 				return node
 			})
@@ -410,10 +449,11 @@
 	 * Thả component vào UI.
 	 * @param {string} name - tên component
 	 * @param {string|Element} target - id hoặc node cha nơi chứa component
-	 * @param {Object} [data] - dữ liệu đổ vào các {{khoá}} của component
+	 * @param {Object|Object[]} [data] - dữ liệu đổ vào các {{khoá}}; mảng = thả lần lượt từng phần tử
 	 * @param {InsertPosition} [mode='beforeend'] - 'beforeend' thêm vào cuối, 'afterbegin' thêm vào đầu
 	 * @returns {Promise<Element>} node đích sau khi thêm; bị reject nếu lỗi
 	 * @example RC.drop('user-card', 'list', { name: 'Bông' })
+	 * @example RC.drop('user-card', 'list', [{ name: 'Bông' }, { name: 'Mochi' }])
 	 */
 	function drop(name, target, data, mode = 'beforeend') {
 		return place(name, target, data, mode, false)
@@ -424,7 +464,7 @@
 	 * đã sẵn sàng, nên giao diện không bị trống trong lúc chờ tải.
 	 * @param {string} name - tên component
 	 * @param {string|Element} target - id hoặc node cha nơi chứa component
-	 * @param {Object} [data] - dữ liệu đổ vào các {{khoá}} của component
+	 * @param {Object|Object[]} [data] - dữ liệu đổ vào các {{khoá}}; mảng = thả lần lượt từng phần tử
 	 * @param {InsertPosition} [mode='beforeend'] - vị trí chèn
 	 * @returns {Promise<Element>} node đích sau khi thêm; bị reject nếu lỗi
 	 * @example RC.swap('user-card', 'list', { name: 'Mochi' })
@@ -465,23 +505,61 @@
 	 *   hoặc object { tên: trick, ... } để dạy nhiều Trick cùng lúc
 	 * @param {Function|{details: Object, enforce: Function}} [fn] - hàm (detail, event),
 	 *   hoặc object { details, enforce } để chỉ định đúng các thuộc tính cần dò
-	 * @example RC.trick('openChat', (detail) => console.log(detail.userId))
+	 * @returns {Function} hàm off() để gỡ Trick vừa dạy
+	 * @example const off = RC.trick('openChat', (detail) => console.log(detail.userId))
 	 * @example RC.trick({ open: openFn, close: closeFn })
 	 */
 	function trick(name, fn) {
-		if (typeof name === 'object') return Object.assign(registry.tricks, name)
-		registry.tricks[name] = fn
+		return learn(registry.tricks, name, fn, 'Trick')
 	}
 
 	/**
 	 * Gắn 1 Instinct (bản năng): hàm không tham số, luôn chạy trước Trick cùng tên.
 	 * @param {string|Object} name - tên Instinct, hoặc object { tên: hàm, ... }
 	 * @param {Function} [fn] - hàm không tham số
+	 * @returns {Function} hàm off() để gỡ Instinct vừa gắn
 	 * @example RC.instinct('openChat', () => console.log('vểnh tai'))
 	 */
 	function instinct(name, fn) {
-		if (typeof name === 'object') return Object.assign(registry.instincts, name)
-		registry.instincts[name] = fn
+		return learn(registry.instincts, name, fn, 'Instinct')
+	}
+
+	/**
+	 * Ghi 1 hàm vào sổ (Trick hoặc Instinct). Cảnh báo khi tên đã có hàm khác.
+	 * @param {Object} book - registry.tricks hoặc registry.instincts
+	 * @param {string|Object} name - tên, hoặc object { tên: hàm, ... }
+	 * @param {*} fn - hàm hoặc object Trick
+	 * @param {string} kind - 'Trick' hoặc 'Instinct', dùng cho cảnh báo
+	 * @returns {Function} hàm off() để gỡ những gì vừa ghi
+	 */
+	function learn(book, name, fn, kind) {
+		if (name && typeof name === 'object') {
+			const offs = Object.keys(name).map(function (key) {
+				return learn(book, key, name[key], kind)
+			})
+			return function off() {
+				offs.forEach(function (o) {
+					o()
+				})
+			}
+		}
+		if (has(book, name) && book[name] !== fn) {
+			console.warn('[RC] ' + kind + ' "' + name + '" đã có, bản mới sẽ thay bản cũ')
+		}
+		book[name] = fn
+		return function off() {
+			if (book[name] === fn) delete book[name]
+		}
+	}
+
+	/**
+	 * Quên hẳn 1 tên: gỡ cả Trick và Instinct đã đăng ký qua RC.trick() / RC.instinct().
+	 * @param {string} name - tên cần quên
+	 * @example RC.forget('openChat')
+	 */
+	function forget(name) {
+		delete registry.tricks[name]
+		delete registry.instincts[name]
 	}
 
 	/**
@@ -509,8 +587,31 @@
 	}
 
 	/**
-	 * Leo từ node ngược lên các node cha (dừng trước body) tìm node đầu tiên
-	 * có 1 trong các thuộc tính cần tìm.
+	 * Node cha của 1 node; nếu đang ở gốc Shadow DOM thì trả về phần tử chủ (host).
+	 * @param {Node} node
+	 * @returns {?Node}
+	 */
+	function parentOf(node) {
+		const parent = node.parentNode
+		return parent && parent.nodeType === 11 && parent.host ? parent.host : parent
+	}
+
+	/**
+	 * Node bắt đầu leo của 1 sự kiện: node thật sự được bấm, kể cả khi nó nằm
+	 * trong Shadow DOM (event.target khi đó chỉ là phần tử chủ).
+	 * @param {Event} event
+	 * @returns {?Element}
+	 */
+	function startNode(event) {
+		const path = typeof event.composedPath === 'function' ? event.composedPath() : []
+		let node = path[0] || event.target
+		if (node && node.nodeType === 3) node = node.parentNode
+		return node
+	}
+
+	/**
+	 * Leo từ node ngược lên các node cha (tới hết body, đi xuyên Shadow DOM)
+	 * tìm node đầu tiên có 1 trong các thuộc tính cần tìm.
 	 * @param {Element} node - node bắt đầu leo
 	 * @param {string|string[]} attr - tên thuộc tính, hoặc danh sách tên dò theo thứ tự
 	 * @returns {?{node: Element, value: string}} node tìm được và giá trị thuộc tính
@@ -518,12 +619,12 @@
 	function climbTo(node, attr) {
 		const names = toList(attr)
 		let n = node
-		while (n && n !== document.body && n.nodeType === 1) {
+		while (n && n.nodeType === 1 && n !== document.documentElement) {
 			for (let i = 0; i < names.length; i++) {
 				const value = n.getAttribute(names[i])
 				if (value) return { node: n, value: value }
 			}
-			n = n.parentNode
+			n = parentOf(n)
 		}
 		return null
 	}
@@ -532,16 +633,27 @@
 	 * Leo cây DOM lấy giá trị 1 thuộc tính, tính từ node ngược lên các node cha.
 	 * @param {Element} node - node bắt đầu leo
 	 * @param {string|string[]} attr - tên thuộc tính, hoặc danh sách tên dò theo thứ tự
-	 * @returns {string} giá trị tìm được đầu tiên, hoặc 'n/a' nếu không có
+	 * @returns {?string} giá trị tìm được đầu tiên, hoặc null nếu không có
 	 * @example RC.climb(event.target, 'data-user-id')
 	 */
 	function climb(node, attr) {
 		const hit = climbTo(node, attr)
-		return hit ? hit.value : 'n/a'
+		return hit ? hit.value : null
 	}
 
 	/**
-	 * Gom mọi thuộc tính data-* (trừ data-rc-*) từ node ngược lên tới body.
+	 * Bản cũ của climb: trả về 'n/a' thay cho null, giữ để code cũ vẫn chạy.
+	 * @param {Element} node
+	 * @param {string|string[]} attr
+	 * @returns {string}
+	 */
+	function observation(node, attr) {
+		const value = climb(node, attr)
+		return value === null ? 'n/a' : value
+	}
+
+	/**
+	 * Gom mọi thuộc tính data-* (trừ data-rc-*) từ node ngược lên hết body.
 	 * Tên được đổi sang camelCase như element.dataset; node gần hơn được ưu tiên.
 	 * @param {Element} node - node bắt đầu gom
 	 * @param {Object} into - object nhận kết quả, khoá đã có không bị ghi đè
@@ -549,13 +661,13 @@
 	 */
 	function gatherData(node, into) {
 		let n = node
-		while (n && n !== document.body && n.nodeType === 1) {
+		while (n && n.nodeType === 1 && n !== document.documentElement) {
 			const set = n.dataset || {}
 			Object.keys(set).forEach(function (key) {
 				if (/^rc[A-Z]/.test(key)) return
 				if (!has(into, key)) into[key] = set[key]
 			})
-			n = n.parentNode
+			n = parentOf(n)
 		}
 		return into
 	}
@@ -567,7 +679,8 @@
 	 *     trong config.defaultDetails và mọi data-* trên đường leo
 	 *   - Trick dạng { details, enforce } nhận detail gồm đúng các thuộc tính
 	 *     khai báo trong details (tên thuộc tính đầy đủ, ví dụ 'data-user-id')
-	 * Thuộc tính không tìm thấy có giá trị 'n/a'.
+	 * Thuộc tính không tìm thấy thì không có trong detail (undefined).
+	 * Hoạt động cả với node nằm trong Shadow DOM (mode 'open').
 	 * Instinct và Trick chạy trong vùng cách ly: lỗi của Instinct không chặn Trick,
 	 * lỗi của Trick không ảnh hưởng Trick khác; mọi lỗi được báo về onError.
 	 * Với mousedown / pointerdown, chỉ nút chuột chính mới kích hoạt.
@@ -575,10 +688,9 @@
 	 */
 	function paw(e) {
 		if (e.type !== 'click' && typeof e.button === 'number' && e.button !== 0) return
-		const node = e.target
+		const node = startNode(e)
 		const hit = climbTo(node, config.trickAttribute)
 		if (!hit) return
-		e.stopPropagation()
 
 		const name = hit.value
 		const trickFn = findTrick(name)
@@ -587,12 +699,15 @@
 		let detail = {}
 		if (trickFn && typeof trickFn === 'object' && trickFn.details) {
 			Object.keys(trickFn.details).forEach(function (attr) {
-				detail[attr] = climb(node, attr)
+				const value = climb(node, attr)
+				if (value !== null) detail[attr] = value
 			})
 		} else {
-			detail.about = climb(node, config.aboutAttribute).replace(/[\n\t]/g, '')
+			const about = climb(node, config.aboutAttribute)
+			if (about !== null) detail.about = about.replace(/[\n\t]/g, '')
 			config.defaultDetails.forEach(function (attr) {
-				detail[attr] = climb(node, attr)
+				const value = climb(node, attr)
+				if (value !== null) detail[attr] = value
 			})
 			gatherData(node, detail)
 		}
@@ -623,13 +738,13 @@
 		if (!config.mask) return
 		const panel = document.getElementById(config.maskNodeId)
 		if (!panel) return
-		const node = event.target
+		const node = startNode(event)
 		if (!node || node.nodeType !== 1) return
 
 		panel.innerText =
-			climb(node, config.aboutAttribute) +
+			(climb(node, config.aboutAttribute) || '-') +
 			'\n-------------\n' +
-			climb(node, config.trickAttribute) +
+			(climb(node, config.trickAttribute) || '-') +
 			'\n' +
 			node.tagName +
 			' : ' +
@@ -692,6 +807,7 @@
 		// Paw
 		trick: trick,
 		instinct: instinct,
+		forget: forget,
 		climb: climb,
 		paw: paw,
 		mask: mask,
@@ -706,7 +822,7 @@
 		clearComponentCache: cleanDen,
 		spell: trick,
 		mantra: instinct,
-		observation: climb,
+		observation: observation,
 		invoke: paw,
 		inspect: mask,
 		start: wake,
@@ -718,8 +834,11 @@
 	// hàm global theo tên cũ
 	window.addComponent = drop
 	window.fetchComponent = swap
-	window.observation = climb
+	window.observation = observation
 	window.invoke = paw
 
+	// cho bundler (webpack, Vite...): import RC from 'raccoon-piece'
+	if (typeof module === 'object' && module && module.exports) module.exports = RC
+
 	wake()
-})(window, document)
+})(typeof window !== 'undefined' ? window : null, typeof document !== 'undefined' ? document : null)

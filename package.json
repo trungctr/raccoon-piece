@@ -1,0 +1,33 @@
+{
+  "name": "raccoon-piece",
+  "version": "1.1.0",
+  "description": "Thư viện front-end tí hon: tha component HTML về hang, để bàn chân nhạy bén lo phần sự kiện.",
+  "main": "raccoon-piece.js",
+  "types": "raccoon-piece.d.ts",
+  "files": [
+    "raccoon-piece.js",
+    "raccoon-piece.d.ts"
+  ],
+  "scripts": {
+    "test": "node tests/run.js",
+    "release": "node tools/release.js"
+  },
+  "keywords": [
+    "component",
+    "template",
+    "event-delegation",
+    "vanilla-js",
+    "no-build",
+    "raccoon"
+  ],
+  "homepage": "https://trungctr.github.io/raccoon-piece/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/trungctr/raccoon-piece.git"
+  },
+  "bugs": {
+    "url": "https://github.com/trungctr/raccoon-piece/issues"
+  },
+  "author": "TrungCTR (https://www.trungctr.com)",
+  "license": "MIT"
+}

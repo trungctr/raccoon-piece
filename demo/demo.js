@@ -85,7 +85,8 @@
 			track('adopt-first', detail)
 		},
 		'swap-pack': function (detail) {
-			RC.swap('raccoon-card', 'pack', nextRaccoon()).then(updateStats)
+			// truyền mảng: mỗi phần tử thành 1 thẻ
+			RC.swap('raccoon-card', 'pack', [nextRaccoon(), nextRaccoon(), nextRaccoon()]).then(updateStats)
 			track('swap-pack', detail)
 		},
 		'clean-den': function (detail) {
@@ -149,11 +150,83 @@
 		track('toggle-mask', detail)
 	})
 
+	/* ----------------------------------------------------------- Phiên bản */
+
+	/** Chữ gốc của các nút "Chép", để trả lại sau khi hiện "Đã chép". */
+	const buttonLabels = new WeakMap()
+
+	/**
+	 * Chép chữ vào clipboard; trình duyệt cũ hoặc trang không an toàn thì dùng cách dự phòng.
+	 * @param {string} text
+	 * @returns {Promise<void>}
+	 */
+	function copyText(text) {
+		if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text)
+		return new Promise(function (resolve, reject) {
+			const area = document.createElement('textarea')
+			area.value = text
+			area.style.position = 'fixed'
+			area.style.opacity = '0'
+			document.body.appendChild(area)
+			area.select()
+			const ok = document.execCommand('copy')
+			area.remove()
+			ok ? resolve() : reject(new Error('không chép được vào clipboard'))
+		})
+	}
+
+	RC.trick('copy-embed', function (detail, event) {
+		const button = event.target.closest('button')
+		if (!buttonLabels.has(button)) buttonLabels.set(button, button.textContent)
+		track('copy-embed', { about: detail.about })
+		// trả về Promise: nếu chép lỗi, RC tự báo về onError
+		return copyText(detail.embed).then(function () {
+			button.textContent = '✓ Đã chép'
+			setTimeout(function () {
+				button.textContent = buttonLabels.get(button)
+			}, 1500)
+		})
+	})
+
+	/**
+	 * Đọc releases/versions.json rồi thả mỗi phiên bản thành 1 thẻ, kèm ghi chú.
+	 * @returns {Promise}
+	 */
+	function loadReleases() {
+		return fetch('releases/versions.json')
+			.then(function (response) {
+				return response.json()
+			})
+			.then(function (list) {
+				const items = list.versions.map(function (v) {
+					return {
+						version: v.version,
+						date: v.date,
+						badge: v.version === list.latest ? 'mới nhất' : '',
+						file: 'releases/' + v.version + '/raccoon-piece.js',
+						embed: '<script src="' + v.url + '" integrity="' + v.sha384 + '" crossorigin="anonymous"></script>'
+					}
+				})
+				return RC.swap('release-item', 'release-list', items).then(function () {
+					return Promise.all(
+						list.versions.map(function (v) {
+							const notes = v.notes.map(function (text) {
+								return { text: text }
+							})
+							return RC.drop('release-note', 'notes-' + v.version, notes)
+						})
+					)
+				})
+			})
+			.catch(function (error) {
+				RC.config.onError(error, { type: 'den', name: 'versions.json' })
+			})
+	}
+
 	/* --------------------------------------------------------------- Khởi động */
 
 	document.getElementById('version').textContent = RC.version
 
-	RC.swap('raccoon-card', 'pack', nextRaccoon())
-	RC.drop('raccoon-card', 'pack', nextRaccoon())
-	RC.drop('raccoon-card', 'pack', nextRaccoon()).then(updateStats)
+	RC.swap('raccoon-card', 'pack', [nextRaccoon(), nextRaccoon(), nextRaccoon()]).then(updateStats)
+	loadReleases()
 })()

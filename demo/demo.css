@@ -325,6 +325,86 @@ main {
 	color: var(--muted);
 }
 
+/* ---------- phiên bản ---------- */
+.latest {
+	margin: 1rem 0;
+}
+
+.latest p {
+	margin: 0 0 0.25rem;
+}
+
+.latest .code {
+	margin: 0.5rem 0 0.75rem;
+}
+
+.releases {
+	display: grid;
+	gap: 1rem;
+	margin: 1rem 0;
+}
+
+.release {
+	padding: 1rem 1.25rem;
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	background: var(--surface);
+	box-shadow: var(--shadow);
+	min-width: 0;
+	animation: pop-in 0.25s ease-out;
+}
+
+.release__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0.6rem;
+}
+
+.release__version {
+	margin: 0;
+	font-size: 1.3rem;
+}
+
+.release__badge {
+	padding: 0.05em 0.6em;
+	border-radius: 999px;
+	background: var(--accent);
+	color: var(--accent-ink);
+	font-size: 0.75rem;
+	font-weight: 700;
+}
+
+.release__badge:empty {
+	display: none;
+}
+
+.release__date {
+	margin-left: auto;
+	color: var(--muted);
+	font-size: 0.85rem;
+}
+
+.release__notes {
+	margin: 0.6rem 0;
+	padding-left: 1.2rem;
+	color: var(--muted);
+	font-size: 0.92rem;
+}
+
+.release__embed {
+	margin: 0.6rem 0 0.75rem;
+	font-size: 0.8em;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.release__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+}
+
 /* ---------- mask ---------- */
 .rc-mask {
 	position: absolute;

@@ -42,7 +42,7 @@
 				<a class="btn" href="#den">Den</a>
 				<a class="btn" href="#paw">Paw</a>
 				<a class="btn" href="#mask">Mask</a>
-				<a class="btn btn--ghost" href="#install">Cài đặt</a>
+				<a class="btn btn--ghost" href="#releases">Phiên bản</a>
 				<a class="btn btn--ghost" href="https://github.com/trungctr/raccoon-piece">GitHub</a>
 			</nav>
 		</header>
@@ -71,7 +71,7 @@
 					>
 						↑ Nhận nuôi lên đầu
 					</button>
-					<button class="btn" data-rc-trick="swap-pack" data-rc-about="RC.swap(): dọn rồi thêm">
+					<button class="btn" data-rc-trick="swap-pack" data-rc-about="RC.swap() với mảng: dọn rồi thả 3 thẻ">
 						⇄ Đổi cả bầy (swap)
 					</button>
 					<button
@@ -94,7 +94,7 @@
 
 RC.drop('raccoon-card', 'pack', { id: 'raccoon-1', name: 'Bông', hobby: 'Rửa táo' })
 RC.drop('raccoon-card', 'pack', data, 'afterbegin') // thêm vào đầu
-RC.swap('raccoon-card', 'pack', data)               // dọn #pack rồi thêm
+RC.swap('raccoon-card', 'pack', [data1, data2])     // dọn #pack rồi thả cả mảng
 RC.cleanDen()                                       // dọn hang</code></pre>
 			</section>
 
@@ -141,9 +141,10 @@ RC.cleanDen()                                       // dọn hang</code></pre>
 				<pre class="code"><code>&lt;button data-rc-trick="feed" data-rc-about="Cho Bông ăn"&gt;Cho ăn&lt;/button&gt;
 
 RC.instinct('feed', () =&gt; feedCount++)          // luôn chạy trước
-RC.trick('feed', (detail, event) =&gt; {
+const off = RC.trick('feed', (detail, event) =&gt; {
   // detail = { about: 'Cho Bông ăn', raccoon: 'raccoon-1', name: 'Bông' }
-})</code></pre>
+})
+off() // gỡ Trick khi không cần nữa</code></pre>
 			</section>
 
 			<!-- MASK -->
@@ -159,10 +160,46 @@ RC.trick('feed', (detail, event) =&gt; {
 				</button>
 			</section>
 
+			<!-- RELEASES -->
+			<section class="section" id="releases">
+				<h2>🏷️ Phiên bản</h2>
+				<p>
+					Chọn phiên bản bạn muốn rồi bấm <b>Chép thẻ nhúng</b>, dán vào trang là chạy. Link theo phiên bản
+					không bao giờ thay đổi, kèm mã <code>integrity</code> để trình duyệt kiểm tra file không bị sửa.
+				</p>
+
+				<div class="panel latest">
+					<p>
+						<b>Luôn dùng bản mới nhất</b>
+						<span class="muted">: tự cập nhật khi có phiên bản mới, hợp để thử nghiệm</span>
+					</p>
+					<pre class="code"><code>&lt;script src="https://trungctr.github.io/raccoon-piece/raccoon-piece.js"&gt;&lt;/script&gt;</code></pre>
+					<button
+						class="btn btn--small"
+						data-rc-trick="copy-embed"
+						data-rc-about="Chép thẻ nhúng bản mới nhất"
+						data-embed="&lt;script src=&quot;https://trungctr.github.io/raccoon-piece/raccoon-piece.js&quot;&gt;&lt;/script&gt;"
+					>
+						📋 Chép thẻ nhúng
+					</button>
+				</div>
+
+				<div class="releases" id="release-list">
+					<p class="muted">Đang tải danh sách phiên bản...</p>
+				</div>
+
+				<p class="muted">
+					Danh sách này được thả bằng chính <code>RC.swap()</code> từ
+					<a href="releases/versions.json">releases/versions.json</a>. Xem thêm
+					<a href="https://github.com/trungctr/raccoon-piece/releases">GitHub Releases</a> ·
+					<a href="https://github.com/trungctr/raccoon-piece/blob/main/CHANGELOG.md">CHANGELOG</a>
+				</p>
+			</section>
+
 			<!-- INSTALL -->
 			<section class="section" id="install">
 				<h2>📦 Cài đặt</h2>
-				<p>Tải <code>raccoon-piece.js</code> về rồi nhúng vào trang. Xong.</p>
+				<p>Chép thẻ nhúng ở mục <a href="#releases">Phiên bản</a>, hoặc tải <code>raccoon-piece.js</code> về rồi nhúng vào trang. Xong.</p>
 				<pre class="code"><code>&lt;script src="raccoon-piece.js"&gt;&lt;/script&gt;
 &lt;script&gt;
   RC.configure({ componentPath: 'components/', cacheVersion: '1' })

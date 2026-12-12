@@ -1,10 +1,13 @@
 # 🦝 Raccoon Piece
 
+[![test](https://github.com/trungctr/raccoon-piece/actions/workflows/test.yml/badge.svg)](https://github.com/trungctr/raccoon-piece/actions/workflows/test.yml)
+
 Thư viện front-end tí hon: tha component HTML về **hang**, để **bàn chân** nhạy bén lo phần sự kiện.
 
 - **1 file**, không phụ thuộc thư viện nào, không cần build
 - Nạp component HTML từ server, cất vào `localStorage`, đổ dữ liệu vào `{{biến}}`
 - Gắn hành động bằng thuộc tính `data-rc-trick` trong HTML, không cần `addEventListener` cho từng nút
+- **Cô lập lỗi**: một Trick hỏng không kéo theo các Trick khác
 - Có bảng **Mask** soi node dưới con trỏ để gỡ lỗi giao diện
 
 👉 **Demo:** https://trungctr.github.io/raccoon-piece/
@@ -22,19 +25,44 @@ Thư viện front-end tí hon: tha component HTML về **hang**, để **bàn ch
 | Thêm component | `drop` | Đặt món đồ vào chỗ |
 | Thay component | `swap` | Dọn chỗ rồi đặt món mới |
 | Xoá cache | `cleanDen` | Dọn hang |
+| Quên hành động | `forget` | Quên mánh khoé đã học |
 | Dò thuộc tính | `climb` | Leo ngược cây DOM |
 | Bảng gỡ lỗi | `mask` | Vệt mặt nạ quanh mắt |
 | Bật / tắt | `wake` / `sleep` | Thức dậy / đi ngủ |
 
 ## Cài đặt
 
-Tải [`raccoon-piece.js`](raccoon-piece.js) về rồi nhúng vào trang:
+**Nhúng thẳng từ GitHub Pages (dễ nhất):** chọn phiên bản ở trang **[Phiên bản](https://trungctr.github.io/raccoon-piece/#releases)**, bấm *Chép thẻ nhúng* rồi dán vào trang. Ví dụ với v1.1.0:
 
 ```html
-<script src="raccoon-piece.js"></script>
+<script
+	src="https://trungctr.github.io/raccoon-piece/releases/1.1.0/raccoon-piece.js"
+	integrity="sha384-7JkV41owsQveItoHFR4hOE+xY4j6aEAtVPJEtIWUN/yq34WaVfEVdLAjXwNjtrpO"
+	crossorigin="anonymous"
+></script>
 ```
 
-Thư viện tạo object global `RC` (tên đầy đủ `RaccoonPiece`) và tự bật Paw ngay khi nạp.
+Thư viện tạo biến global `RC` và tự chạy ngay.
+
+| Link | Khi nào dùng |
+|---|---|
+| `https://trungctr.github.io/raccoon-piece/releases/<phiên bản>/raccoon-piece.js` | **Nên dùng.** Cố định theo phiên bản, không bao giờ đổi |
+| `https://trungctr.github.io/raccoon-piece/raccoon-piece.js` | Luôn là bản mới nhất, hợp để thử nghiệm |
+| `https://cdn.jsdelivr.net/gh/trungctr/raccoon-piece@v<phiên bản>/raccoon-piece.js` | Qua CDN jsDelivr |
+
+Danh sách phiên bản kèm mã `sha384` cũng có dạng JSON tại [`releases/versions.json`](https://trungctr.github.io/raccoon-piece/releases/versions.json), và trên [GitHub Releases](https://github.com/trungctr/raccoon-piece/releases).
+
+**Tải về:** lấy file `raccoon-piece.js` ở trang Phiên bản hoặc GitHub Releases rồi nhúng như file bình thường.
+
+**Dùng với bundler** (Vite, webpack...): cài từ GitHub theo phiên bản rồi import. Gói có sẵn kiểu TypeScript.
+
+```bash
+npm install github:trungctr/raccoon-piece#v1.1.0
+```
+
+```js
+import RC from 'raccoon-piece'
+```
 
 ## Bắt đầu nhanh
 
@@ -54,26 +82,38 @@ Thư viện tạo object global `RC` (tên đầy đủ `RaccoonPiece`) và tự
 
 <script src="raccoon-piece.js"></script>
 <script>
-	RC.drop('user-card', 'list', { id: 'u1', name: 'Lan' })
+	RC.drop('user-card', 'list', [
+		{ id: 'u1', name: 'Lan' },
+		{ id: 'u2', name: 'Minh' }
+	])
 
-	RC.trick('greet', (detail, event) => {
+	RC.trick('greet', (detail) => {
 		// detail = { about: 'Chào Lan', userId: 'u1' }
 		alert(detail.about)
 	})
 </script>
 ```
 
+Vậy là đủ để dùng. Các phần dưới đây chỉ cần đọc khi bạn cần.
+
 ## Den: hang chứa component
 
 | Hàm | Mô tả |
 |---|---|
-| `RC.drop(name, target, data?, mode?)` | Thả component vào `target` (id hoặc Element). `mode`: `'beforeend'` (mặc định) hoặc `'afterbegin'`. Trả về `Promise<Element>`, bị reject nếu lỗi |
-| `RC.swap(name, target, data?, mode?)` | Dọn trống `target` rồi thả component vào. Chỉ dọn khi component đã sẵn sàng nên giao diện không bị trống lúc chờ |
-| `RC.forage(name)` | Lấy template: trong hang nếu có, không thì tải `componentPath + name + '.html'`. Gọi nhiều lần cùng lúc chỉ tải 1 lần |
-
-Các component được tải song song, nhưng luôn được chèn vào cùng một `target` **đúng theo thứ tự gọi** `drop` / `swap`, kể cả khi file gọi sau tải xong trước.
-| `RC.wash(template, data?, escape?)` | Thay `{{khoá}}` bằng `data[khoá]`. Khoá không có trong `data` được giữ nguyên |
+| `RC.drop(name, target, data?, mode?)` | Thả component vào `target` (id hoặc Element). `data` là object, hoặc **mảng** để thả nhiều bản. `mode`: `'beforeend'` (mặc định) hoặc `'afterbegin'` |
+| `RC.swap(name, target, data?, mode?)` | Dọn trống `target` rồi thả component vào |
+| `RC.forage(name)` | Lấy template: trong hang nếu có, không thì tải `componentPath + name + '.html'` |
+| `RC.wash(template, data?, escape?)` | Thay `{{khoá}}` bằng dữ liệu |
 | `RC.cleanDen(name?)` | Xoá 1 component khỏi hang, hoặc dọn cả hang nếu bỏ trống |
+
+`drop` / `swap` trả về `Promise<Element>`, bị reject nếu lỗi. Các component được tải song song nhưng luôn được chèn vào cùng một `target` **đúng theo thứ tự gọi**.
+
+**Template** chỉ có đúng một cú pháp `{{khoá}}`:
+
+- `{{name}}`, `{{ name }}`: lấy `data.name`
+- `{{user.name}}`: lấy dữ liệu lồng nhau `data.user.name`
+- giá trị `null` / `undefined` thành chuỗi rỗng; khoá không có trong dữ liệu được giữ nguyên
+- muốn lặp: truyền mảng vào `drop`; muốn ẩn hiện theo điều kiện: chuẩn bị sẵn dữ liệu (ví dụ `hidden: ok ? '' : 'hidden'`)
 
 ## Paw: bàn chân nhạy bén
 
@@ -90,15 +130,14 @@ Khi bấm, Paw leo từ node được bấm ngược lên, tìm `data-rc-trick` 
 1. chạy **Instinct** cùng tên (không tham số), nếu có
 2. chạy **Trick** cùng tên, nếu có
 
-Mặc định Paw nghe sự kiện `click`, nên bấm Enter / Space trên `<button>`, `<a>` cũng kích hoạt được.
-
 ```js
 RC.instinct('feed', () => counter++)
 
 // Trick dạng hàm: nhận (detail, event)
-RC.trick('feed', (detail, event) => {
+const off = RC.trick('feed', (detail, event) => {
 	// detail = { about: 'Cho Bông ăn', raccoon: 'r1', name: 'Bông' }
 })
+off() // gỡ khi không cần nữa
 
 // Trick dạng object: chỉ dò đúng các thuộc tính khai báo trong details
 RC.trick('feed', {
@@ -108,6 +147,9 @@ RC.trick('feed', {
 
 // dạy nhiều Trick cùng lúc
 RC.trick({ open: openFn, close: closeFn })
+
+// quên hẳn 1 tên (cả Trick lẫn Instinct)
+RC.forget('feed')
 ```
 
 `detail` của Trick dạng hàm gồm:
@@ -116,7 +158,9 @@ RC.trick({ open: openFn, close: closeFn })
 - mọi `data-*` (trừ `data-rc-*`) trên đường leo, tên dạng camelCase như `element.dataset`, node gần hơn được ưu tiên
 - các thuộc tính liệt kê trong `config.defaultDetails`
 
-Thuộc tính không tìm thấy có giá trị `'n/a'`.
+Thuộc tính không tìm thấy thì **không có** trong `detail` (`undefined`), nên `if (detail.userId)` dùng được bình thường.
+
+Mỗi tên chỉ có một Trick; đăng ký trùng tên thì bản mới thay bản cũ và có cảnh báo trong console. Paw cũng hoạt động với node nằm trong Shadow DOM (`mode: 'open'`), và không chặn sự kiện: các listener khác vẫn nhận được như bình thường.
 
 Ngoài `RC.trick()` / `RC.instinct()`, bạn cũng có thể khai báo object global `Tricks` / `Instincts`:
 
@@ -127,39 +171,16 @@ const Instincts = { feed: () => {} }
 
 | Hàm | Mô tả |
 |---|---|
-| `RC.trick(name, fn)` | Dạy 1 Trick, hoặc truyền object `{ tên: trick }` |
-| `RC.instinct(name, fn)` | Gắn 1 Instinct, hoặc truyền object `{ tên: hàm }` |
-| `RC.climb(node, attr)` | Leo cây DOM lấy giá trị thuộc tính (`attr` là tên hoặc mảng tên), `'n/a'` nếu không có |
+| `RC.trick(name, fn)` | Dạy 1 Trick, hoặc truyền object `{ tên: trick }`. Trả về `off()` |
+| `RC.instinct(name, fn)` | Gắn 1 Instinct, hoặc truyền object `{ tên: hàm }`. Trả về `off()` |
+| `RC.forget(name)` | Gỡ cả Trick và Instinct của 1 tên |
+| `RC.climb(node, attr)` | Leo cây DOM lấy giá trị thuộc tính (`attr` là tên hoặc mảng tên), `null` nếu không có |
 | `RC.wake()` / `RC.sleep()` | Gắn / gỡ Paw và Mask khỏi `document` |
 | `RC.paw(event)` / `RC.mask(event)` | Hàm xử lý sự kiện, dùng khi muốn tự gắn |
 
 ### Mask
 
 Đặt 1 node có id `rc-mask` (và CSS `position: absolute`) vào trang. Khi rê chuột, bảng hiện `data-rc-about`, tên Trick, thẻ, vị trí, kích thước của node dưới con trỏ. Tắt bằng `RC.configure({ mask: false })`.
-
-## Cấu hình
-
-```js
-RC.configure({ componentPath: 'views/', cacheVersion: '2' })
-```
-
-| Khoá | Mặc định | Mô tả |
-|---|---|---|
-| `domain` | `null` | Domain chứa component. `null` = dùng biến global `defaultDomain` nếu có, không thì địa chỉ trang hiện tại |
-| `componentPath` | `'components/'` | Thư mục chứa component, tương đối theo domain / trang hiện tại |
-| `cache` | `true` | Cất component vào `localStorage` |
-| `cacheVersion` | `''` | Phiên bản cache. Đổi giá trị này mỗi khi sửa component: bản cũ đã cất sẽ bị bỏ |
-| `cachePrefix` | `'rc-den:'` | Tiền tố key cache. Key đầy đủ = tiền tố + phiên bản + URL của component |
-| `minifyComponent` | `false` | Xoá `\n`, `\t` khỏi component trước khi cất |
-| `escape` | `false` | Mã hoá ký tự HTML trong dữ liệu trước khi đổ vào `{{khoá}}` |
-| `trigger` | `'click'` | Sự kiện kích hoạt Paw (`'mousedown'`, `'pointerdown'`...). Với mousedown / pointerdown chỉ nhận nút chuột chính |
-| `trickAttribute` | `['data-rc-trick', 'comptTarget']` | Thuộc tính chứa tên Trick, dò theo thứ tự |
-| `aboutAttribute` | `['data-rc-about', 'comptAbout']` | Thuộc tính mô tả hành động |
-| `defaultDetails` | `[]` | Thuộc tính (không phải `data-*`) luôn đưa vào `detail` |
-| `maskNodeId` | `'rc-mask'` | Id của node bảng Mask |
-| `mask` | `true` | Bật / tắt Mask |
-| `log` | `false` | In log ra console |
-| `onError` | in ra `console.error` | Hàm `(error, info)` nhận mọi lỗi của Trick, Instinct, Den. `info.type` là `'trick'`, `'instinct'` hoặc `'den'`, `info.name` là tên |
 
 ## Cô lập lỗi
 
@@ -177,14 +198,40 @@ RC.configure({
 })
 ```
 
-`RC.drop` / `RC.swap` vừa báo lỗi về `onError` vừa trả về Promise bị reject, để bên gọi có thể `.catch()` khi cần.
+## Cấu hình
+
+Mọi tuỳ chọn đều có giá trị mặc định hợp lý, chỉ đổi khi cần:
+
+```js
+RC.configure({ componentPath: 'views/', cacheVersion: '2' })
+```
+
+| Khoá | Mặc định | Mô tả |
+|---|---|---|
+| `componentPath` | `'components/'` | Thư mục chứa component, tương đối theo trang hiện tại |
+| `cacheVersion` | `''` | Phiên bản cache. Đổi giá trị này mỗi khi sửa component: bản cũ đã cất sẽ bị bỏ |
+| `escape` | `false` | Mã hoá ký tự HTML trong dữ liệu trước khi đổ vào `{{khoá}}` |
+| `onError` | in ra `console.error` | Hàm `(error, info)` nhận mọi lỗi. `info.type` là `'trick'`, `'instinct'` hoặc `'den'` |
+| `trigger` | `'click'` | Sự kiện kích hoạt Paw (`'mousedown'`, `'pointerdown'`...). Với mousedown / pointerdown chỉ nhận chuột trái |
+| `mask` | `true` | Bật / tắt Mask |
+| `domain` | `null` | Domain chứa component. `null` = dùng biến global `defaultDomain` nếu có, không thì trang hiện tại |
+| `cache` | `true` | Cất component vào `localStorage` |
+| `cachePrefix` | `'rc-den:'` | Tiền tố key cache. Key đầy đủ = tiền tố + phiên bản + URL của component |
+| `minifyComponent` | `false` | Xoá `\n`, `\t` khỏi component trước khi cất |
+| `trickAttribute` | `['data-rc-trick', 'comptTarget']` | Thuộc tính chứa tên Trick, dò theo thứ tự |
+| `aboutAttribute` | `['data-rc-about', 'comptAbout']` | Thuộc tính mô tả hành động |
+| `defaultDetails` | `[]` | Thuộc tính (không phải `data-*`) luôn đưa vào `detail` |
+| `maskNodeId` | `'rc-mask'` | Id của node bảng Mask |
+| `log` | `false` | In log ra console |
 
 ## Lưu ý
 
-- **Cache:** component đã cất sẽ không được tải lại. Mỗi lần sửa component, hãy đổi `cacheVersion` để người dùng nhận bản mới. Khi đang phát triển có thể đặt `cache: false`. Key cache có chứa URL đầy đủ của component nên các dự án khác nhau trên cùng domain (ví dụ nhiều repo trên `<tài-khoản>.github.io`) không đè cache nhau.
-- **Bảo mật:** mặc định dữ liệu được đổ thẳng vào HTML. Nếu dữ liệu đến từ người dùng, hãy bật `escape: true` hoặc gọi `RC.wash(template, data, true)`.
-- **Bàn phím:** nếu đổi `trigger` sang `'mousedown'` thì bấm Enter / Space không còn kích hoạt Trick. Trick đặt trên `<div>`, `<span>` cũng không nhận bàn phím, nên đặt trên `<button>` hoặc `<a>`.
+- **Cache:** component đã cất sẽ không được tải lại. Mỗi lần sửa component, hãy đổi `cacheVersion`. Khi đang phát triển có thể đặt `cache: false`. Key cache chứa URL đầy đủ nên các dự án khác nhau trên cùng domain không đè cache nhau.
+- **Bảo mật:** mặc định dữ liệu được đổ thẳng vào HTML. Nếu dữ liệu đến từ người dùng, hãy bật `escape: true`. Điều này càng quan trọng vì HTML bị chèn vào có thể mang `data-rc-trick` để gọi Trick của bạn.
+- **Bàn phím:** đặt `data-rc-trick` trên `<button>` hoặc `<a>` để bấm Enter / Space cũng kích hoạt được.
+- **Script trong component:** `<script>` nằm trong file component không được chạy (giới hạn của `insertAdjacentHTML`). Hãy viết logic thành Trick.
 - **`file://`:** trình duyệt chặn `fetch` khi mở file trực tiếp, hãy chạy qua web server.
+- **Chỉ chạy trên trình duyệt.** Khi `require` trong Node.js (ví dụ lúc render phía server), thư viện không làm gì cả.
 
 ## Tên cũ
 
@@ -199,7 +246,7 @@ Các tên cũ vẫn dùng được, để code viết theo API trước đó kh�
 | `clearComponentCache` | `RC.cleanDen` |
 | `spell` / `Spells` | `RC.trick` / `Tricks` |
 | `mantra` / `Mantras` | `RC.instinct` / `Instincts` |
-| `observation` | `RC.climb` |
+| `observation` | `RC.climb` (bản cũ trả về `'n/a'` thay cho `null`) |
 | `invoke` | `RC.paw` |
 | `inspect` | `RC.mask` |
 | `start` / `stop` | `RC.wake` / `RC.sleep` |
@@ -207,7 +254,9 @@ Các tên cũ vẫn dùng được, để code viết theo API trước đó kh�
 
 `addComponent`, `fetchComponent`, `observation`, `invoke` cũng có sẵn dưới dạng hàm global.
 
-## Chạy demo ở máy
+## Phát triển
+
+**Chạy demo ở máy:**
 
 ```bash
 npx serve .
@@ -215,28 +264,35 @@ npx serve .
 python -m http.server 8080
 ```
 
-Rồi mở `http://localhost:3000` (hoặc `:8080`).
+**Chạy test** (cần Chrome hoặc Chromium, không cần cài gói nào):
 
-## Đăng lên GitHub Pages
+```bash
+npm test
+```
 
-1. Đẩy repo lên GitHub
-2. Vào **Settings → Pages**
-3. Ở **Build and deployment**, chọn **Deploy from a branch**, nhánh `main`, thư mục `/ (root)`
+Hoặc mở `tests/test.html` qua web server để xem kết quả ngay trên trình duyệt. Test tự chạy trên GitHub Actions mỗi lần push, và kiểm tra luôn các bản trong `releases/` không bị sửa.
 
-Vài phút sau demo có ở `https://<tài-khoản>.github.io/<tên-repo>/`. Đường dẫn component là tương đối nên chạy được cả khi repo nằm trong thư mục con.
+**Phát hành phiên bản mới:**
 
-## Cấu trúc repo
+1. Sửa `VERSION` trong `raccoon-piece.js`, thêm mục `## x.y.z` vào [CHANGELOG.md](CHANGELOG.md)
+2. Chạy `npm run release`: file được đóng gói vào `releases/x.y.z/`, cập nhật `versions.json` và `package.json`
+3. Commit, push, rồi chạy lệnh `gh release create ...` được in ra để tạo GitHub Release
+
+Trang Phiên bản tự cập nhật theo `versions.json`, không cần sửa HTML. Bản đã phát hành không bao giờ bị sửa, nên link nhúng cũ luôn dùng được.
+
+**Cấu trúc repo:**
 
 ```
 raccoon-piece.js          thư viện
+raccoon-piece.d.ts        kiểu TypeScript
 index.html                trang demo
-demo/
-  demo.js                 các Trick / Instinct của demo
-  demo.css                giao diện demo
-  den/                    component của demo
-    raccoon-card.html
-    paw-log-item.html
+demo/                     Trick, giao diện và component của demo
+tests/                    bộ test (test.html, test.js, run.js)
+releases/                 các bản đã phát hành và versions.json
+tools/release.js          công cụ đóng gói phiên bản mới
 ```
+
+Xem các thay đổi theo phiên bản trong [CHANGELOG.md](CHANGELOG.md).
 
 ## Giấy phép
 
