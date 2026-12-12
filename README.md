@@ -32,15 +32,15 @@ Thư viện front-end tí hon: tha component HTML về **hang**, để **bàn ch
 
 ## Cài đặt
 
-**Nhúng thẳng từ GitHub Pages (dễ nhất):** chọn phiên bản ở trang **[Phiên bản](https://trungctr.github.io/raccoon-piece/#releases)**, bấm *Chép thẻ nhúng* rồi dán vào trang. Ví dụ với v1.1.0:
+**Nhúng thẳng từ GitHub Pages (dễ nhất):** chọn phiên bản ở trang **[Phiên bản](https://trungctr.github.io/raccoon-piece/#releases)**, bấm *Chép thẻ nhúng* rồi dán vào trang.
+
+<!-- embed:start -->
+Bản mới nhất v1.2.0:
 
 ```html
-<script
-	src="https://trungctr.github.io/raccoon-piece/releases/1.1.0/raccoon-piece.js"
-	integrity="sha384-7JkV41owsQveItoHFR4hOE+xY4j6aEAtVPJEtIWUN/yq34WaVfEVdLAjXwNjtrpO"
-	crossorigin="anonymous"
-></script>
+<script src="https://trungctr.github.io/raccoon-piece/releases/1.2.0/raccoon-piece.js" integrity="sha384-diHC9nbpocNtTTHskmatELx+XRTzTHaH6/eLOCs700jXPOydmqGD52YN0uPiC2bo" crossorigin="anonymous"></script>
 ```
+<!-- embed:end -->
 
 Thư viện tạo biến global `RC` và tự chạy ngay.
 
@@ -57,7 +57,7 @@ Danh sách phiên bản kèm mã `sha384` cũng có dạng JSON tại [`releases
 **Dùng với bundler** (Vite, webpack...): cài từ GitHub theo phiên bản rồi import. Gói có sẵn kiểu TypeScript.
 
 ```bash
-npm install github:trungctr/raccoon-piece#v1.1.0
+npm install github:trungctr/raccoon-piece#v1.2.0
 ```
 
 ```js
@@ -214,7 +214,7 @@ RC.configure({ componentPath: 'views/', cacheVersion: '2' })
 | `onError` | in ra `console.error` | Hàm `(error, info)` nhận mọi lỗi. `info.type` là `'trick'`, `'instinct'` hoặc `'den'` |
 | `trigger` | `'click'` | Sự kiện kích hoạt Paw (`'mousedown'`, `'pointerdown'`...). Với mousedown / pointerdown chỉ nhận chuột trái |
 | `mask` | `true` | Bật / tắt Mask |
-| `domain` | `null` | Domain chứa component. `null` = dùng biến global `defaultDomain` nếu có, không thì trang hiện tại |
+| `domain` | `null` | Domain chứa component. `null` = dùng biến global `defaultDomain` nếu có, không thì trang hiện tại. Component trỏ ra ngoài domain này bị chặn |
 | `cache` | `true` | Cất component vào `localStorage` |
 | `cachePrefix` | `'rc-den:'` | Tiền tố key cache. Key đầy đủ = tiền tố + phiên bản + URL của component |
 | `minifyComponent` | `false` | Xoá `\n`, `\t` khỏi component trước khi cất |
@@ -222,13 +222,15 @@ RC.configure({ componentPath: 'views/', cacheVersion: '2' })
 | `aboutAttribute` | `['data-rc-about', 'comptAbout']` | Thuộc tính mô tả hành động |
 | `defaultDetails` | `[]` | Thuộc tính (không phải `data-*`) luôn đưa vào `detail` |
 | `maskNodeId` | `'rc-mask'` | Id của node bảng Mask |
+| `timeout` | `10000` | Thời gian tối đa (ms) để tải 1 component, quá thì huỷ và báo lỗi. `0` = chờ mãi |
+| `keyboard` | `true` | Trick trên `<div>`, `<span>` tự nhận `tabindex`, `role="button"` và chạy được bằng Enter / Space |
 | `log` | `false` | In log ra console |
 
 ## Lưu ý
 
 - **Cache:** component đã cất sẽ không được tải lại. Mỗi lần sửa component, hãy đổi `cacheVersion`. Khi đang phát triển có thể đặt `cache: false`. Key cache chứa URL đầy đủ nên các dự án khác nhau trên cùng domain không đè cache nhau.
 - **Bảo mật:** mặc định dữ liệu được đổ thẳng vào HTML. Nếu dữ liệu đến từ người dùng, hãy bật `escape: true`. Điều này càng quan trọng vì HTML bị chèn vào có thể mang `data-rc-trick` để gọi Trick của bạn.
-- **Bàn phím:** đặt `data-rc-trick` trên `<button>` hoặc `<a>` để bấm Enter / Space cũng kích hoạt được.
+- **Bàn phím:** Trick đặt trên `<button>`, `<a>` dùng được bằng bàn phím sẵn. Trick đặt trên `<div>`, `<span>`... được thư viện tự thêm `tabindex="0"`, `role="button"` khi nạp trang và sau mỗi lần `drop` / `swap`. Nếu bạn tự chèn HTML bằng cách khác, hãy tự thêm hai thuộc tính này.
 - **Script trong component:** `<script>` nằm trong file component không được chạy (giới hạn của `insertAdjacentHTML`). Hãy viết logic thành Trick.
 - **`file://`:** trình duyệt chặn `fetch` khi mở file trực tiếp, hãy chạy qua web server.
 - **Chỉ chạy trên trình duyệt.** Khi `require` trong Node.js (ví dụ lúc render phía server), thư viện không làm gì cả.

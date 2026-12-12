@@ -67,6 +67,17 @@ fs.writeFileSync(listFile, JSON.stringify(list, null, '\t') + '\n')
 pkg.version = version
 fs.writeFileSync(path.join(ROOT, 'package.json'), JSON.stringify(pkg, null, 2) + '\n')
 
+// README: thẻ nhúng mẫu giữa <!-- embed:start --> và <!-- embed:end -->, và tag npm
+const readmeFile = path.join(ROOT, 'README.md')
+const readme = fs
+	.readFileSync(readmeFile, 'utf8')
+	.replace(
+		/<!-- embed:start -->[\s\S]*?<!-- embed:end -->/,
+		'<!-- embed:start -->\nBản mới nhất v' + version + ':\n\n```html\n' + embed + '\n```\n<!-- embed:end -->'
+	)
+	.replace(/raccoon-piece#v[0-9][0-9A-Za-z.-]*/g, 'raccoon-piece#v' + version)
+fs.writeFileSync(readmeFile, readme)
+
 console.log('✓ đã đóng gói v' + version + ' vào releases/' + version + '/')
 console.log('\nThẻ nhúng:\n  ' + embed)
 console.log('\nBước tiếp theo:')

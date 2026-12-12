@@ -250,6 +250,106 @@
 		)
 	})
 
+	/* ------------------------------------------------------------ 1.2.0 */
+
+	await test('bảo mật: chặn component trỏ ra ngoài domain, không gọi fetch', async () => {
+		let fetches = 0
+		const realFetch = window.fetch
+		window.fetch = function () {
+			fetches++
+			return realFetch.apply(this, arguments)
+		}
+		const errors = []
+		RC.configure({ componentPath: '', onError: (e) => errors.push(e.message) })
+		try {
+			const a = await RC.forage('//evil.example/x').then(() => 'tải', () => 'chặn')
+			const b = await RC.drop('https://evil.example/x', sandbox).then(() => 'tải', () => 'chặn')
+			eq([a, b, fetches], ['chặn', 'chặn', 0])
+			eq(errors.length, 1, 'drop báo về onError')
+		} finally {
+			window.fetch = realFetch
+		}
+	})
+
+	await test('bảo mật: domain đã cấu hình thì được phép', async () => {
+		const realFetch = window.fetch
+		let asked
+		window.fetch = (url) => {
+			asked = url
+			return Promise.resolve(new Response('<b>cdn</b>'))
+		}
+		RC.configure({ domain: 'https://cdn.example', componentPath: 'parts/', cache: false })
+		try {
+			eq(await RC.forage('card'), '<b>cdn</b>')
+			eq(asked, 'https://cdn.example/parts/card.html')
+		} finally {
+			window.fetch = realFetch
+		}
+	})
+
+	await test('timeout: tải quá lâu thì huỷ request và reject', async () => {
+		const realFetch = window.fetch
+		let aborted = false
+		// request treo mãi, chỉ kết thúc khi bị huỷ
+		window.fetch = (url, options) =>
+			new Promise((resolve, reject) => {
+				options.signal.addEventListener('abort', () => {
+					aborted = true
+					reject(new DOMException('aborted', 'AbortError'))
+				})
+			})
+		RC.configure({ timeout: 50, cache: false })
+		try {
+			const result = await RC.forage('treo').then(() => 'xong', (e) => e.message)
+			if (!/quá 50ms/.test(result)) throw new Error('mong đợi lỗi quá thời gian, nhận ' + result)
+			eq(aborted, true, 'request bị huỷ')
+		} finally {
+			window.fetch = realFetch
+		}
+	})
+
+	await test('bàn phím: div có Trick nhận tabindex, role và chạy bằng Enter / Space', async () => {
+		const ran = []
+		const off = RC.trick('t-key', (d) => ran.push(d.k))
+		sandbox.innerHTML = '<div id="box"></div>'
+		RC.configure({ cache: false })
+		await RC.drop('item', 'box', { v: 1 })
+		document.getElementById('box').insertAdjacentHTML('beforeend', '<div data-rc-trick="t-key" data-k="1">x</div>')
+		await RC.drop('item', 'box', { v: 2 }) // lần drop sau xử lý cả node mới
+		const div = sandbox.querySelector('[data-rc-trick="t-key"]')
+		eq([div.getAttribute('tabindex'), div.getAttribute('role')], ['0', 'button'])
+		const key = (el, k) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+		key(div, 'Enter')
+		key(div, ' ')
+		key(div, 'a')
+		off()
+		eq(ran, ['1', '1'])
+	})
+
+	await test('bàn phím: bỏ qua ô nhập liệu và nút thật (trình duyệt tự phát click)', () => {
+		const ran = []
+		const off = RC.trick('t-key2', () => ran.push('x'))
+		sandbox.innerHTML =
+			'<div data-rc-trick="t-key2"><input id="i"></div><button id="b" data-rc-trick="t-key2"></button>'
+		const key = (el) => el.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }))
+		key(document.getElementById('i'))
+		key(document.getElementById('b'))
+		off()
+		eq(ran, [])
+	})
+
+	await test('mask: chỉ nghe chuột khi bật', () => {
+		sandbox.innerHTML = '<div id="rc-mask"></div><p data-rc-about="đoạn văn">x</p>'
+		const panel = document.getElementById('rc-mask')
+		const move = () => sandbox.querySelector('p').dispatchEvent(new MouseEvent('mousemove', { bubbles: true }))
+		RC.configure({ mask: false })
+		move()
+		const off = panel.innerText
+		RC.configure({ mask: true })
+		move()
+		eq([off, panel.innerText.split('\n')[0]], ['', 'đoạn văn'])
+	})
+
 	/* ------------------------------------------------------------ Kết quả */
 
 	const failed = results.filter((r) => !r.ok)

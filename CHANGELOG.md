@@ -1,5 +1,20 @@
 # Nhật ký thay đổi
 
+## 1.2.0
+
+**Bảo mật**
+
+- Chỉ tải component từ đúng domain được phép (`config.domain`, `defaultDomain` hoặc domain của trang). Tên component như `//evil.com/x` bị chặn thay vì kéo HTML lạ vào trang
+
+**Thêm**
+
+- Trick đặt trên `<div>`, `<span>`... tự nhận `tabindex="0"`, `role="button"` và kích hoạt được bằng Enter / Space (`config.keyboard`, mặc định bật)
+- `config.timeout` (mặc định 10 giây): tải component quá lâu thì huỷ request và báo lỗi
+
+**Thay đổi**
+
+- Mask chỉ nghe sự kiện chuột khi `config.mask` bật; bật / tắt qua `RC.configure` có hiệu lực ngay
+
 ## 1.1.0
 
 **Thêm**

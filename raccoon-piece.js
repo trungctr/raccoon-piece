@@ -1,5 +1,5 @@
 /*
- * RACCOON PIECE 🦝 v1.1.0
+ * RACCOON PIECE 🦝 v1.2.0
  * Thư viện front-end tí hon, không phụ thuộc thư viện khác, gồm 2 phần:
  *   1. Den (hang) - tha component HTML từ server về, cất vào hang (localStorage)
  *                   và "rửa" chúng cùng dữ liệu vào các chỗ {{biến}}
@@ -40,6 +40,8 @@
  *   // lỗi trong Trick / Instinct / Den không làm dừng các phần khác, chỉ được báo về onError
  *   RC.configure({ onError: (error, info) => console.warn(info.type, info.name, error) })
  *
+ *   // Trick trên <div>, <span> tự nhận tabindex + role="button" để dùng được bằng Enter / Space
+ *
  *   // cấu hình; đổi cacheVersion mỗi khi sửa component để người dùng nhận bản mới
  *   RC.configure({ componentPath: 'views/', cacheVersion: '2', mask: false })
  * ------------------------------------------------------------------------
@@ -51,7 +53,7 @@
 	// thư viện chỉ chạy trên trình duyệt
 	if (!window || !document) return
 
-	const VERSION = '1.1.0'
+	const VERSION = '1.2.0'
 
 	/* =====================================================================
 	 * CẤU HÌNH
@@ -74,11 +76,14 @@
 	 *   maskNodeId: string,
 	 *   mask: boolean,
 	 *   log: boolean,
+	 *   timeout: number,
+	 *   keyboard: boolean,
 	 *   onError: function(Error, Object): void
 	 * }}
 	 */
 	const config = {
 		// domain chứa component; null = dùng biến global defaultDomain nếu có, không thì địa chỉ trang hiện tại
+		// component chỉ được tải từ đúng domain này, URL trỏ ra ngoài sẽ bị chặn
 		domain: null,
 		// thư mục chứa các file component (.html), tương đối theo domain / trang hiện tại
 		componentPath: 'components/',
@@ -107,6 +112,11 @@
 		mask: true,
 		// in log ra console
 		log: false,
+		// thời gian tối đa (ms) để tải 1 component, quá thì báo lỗi; 0 = chờ mãi
+		timeout: 10000,
+		// true = Trick đặt trên thẻ không bấm được bằng bàn phím (div, span...) được thêm
+		// tabindex="0", role="button", và kích hoạt được bằng Enter / Space
+		keyboard: true,
 		// nơi nhận mọi lỗi của Trick, Instinct và Den: (error, info) => {...}
 		// info = { type: 'trick' | 'instinct' | 'den', name, ... }
 		onError: defaultOnError
@@ -123,15 +133,14 @@
 
 	/**
 	 * Thay đổi cấu hình, chỉ ghi đè các khoá được truyền vào.
-	 * Nếu đổi trigger khi Paw đang thức, sự kiện được gắn lại ngay.
+	 * Nếu đổi trigger hoặc mask khi Paw đang thức, sự kiện được gắn lại ngay.
 	 * @param {Object} options - các khoá cấu hình cần thay đổi
 	 * @returns {Object} cấu hình sau khi cập nhật
 	 * @example RC.configure({ trigger: 'click', mask: false })
 	 */
 	function configure(options) {
-		const before = config.trigger
 		Object.assign(config, options || {})
-		if (awake && config.trigger !== before) {
+		if (awake && (config.trigger !== bound.trigger || !!config.mask !== bound.mask)) {
 			sleep()
 			wake()
 		}
@@ -219,15 +228,46 @@
 	}
 
 	/**
-	 * Tạo địa chỉ file của component.
+	 * Tạo địa chỉ file của component. Chỉ cho phép URL thuộc đúng domain được phép
+	 * (config.domain, defaultDomain, hoặc domain của trang), để tên component lấy từ
+	 * dữ liệu người dùng như '//evil.com/x' không thể kéo HTML lạ vào trang.
 	 * @param {string} name - tên component
 	 * @returns {string} URL đầy đủ tới file .html
+	 * @throws {Error} khi URL trỏ ra ngoài domain được phép
 	 */
 	function denUrl(name) {
 		let base = document.baseURI
 		const domain = config.domain || (typeof defaultDomain !== 'undefined' ? defaultDomain : null)
 		if (domain) base = domain.endsWith('/') ? domain : domain + '/'
-		return new URL(config.componentPath + name + '.html', base).href
+		const url = new URL(config.componentPath + name + '.html', base)
+		const allowed = new URL(base).origin
+		if (url.origin !== allowed) {
+			throw new Error('component "' + name + '" trỏ ra ngoài ' + allowed + ', đã chặn')
+		}
+		return url.href
+	}
+
+	/**
+	 * Tải 1 URL, báo lỗi nếu quá config.timeout mà chưa có phản hồi.
+	 * @param {string} url
+	 * @returns {Promise<Response>}
+	 */
+	function fetchWithTimeout(url) {
+		if (!config.timeout || typeof AbortController === 'undefined') return fetch(url)
+		const controller = new AbortController()
+		const timer = setTimeout(function () {
+			controller.abort()
+		}, config.timeout)
+		return fetch(url, { signal: controller.signal })
+			.catch(function (error) {
+				if (controller.signal.aborted) {
+					throw new Error('quá ' + config.timeout + 'ms vẫn chưa tải xong ' + url)
+				}
+				throw error
+			})
+			.finally(function () {
+				clearTimeout(timer)
+			})
 	}
 
 	/**
@@ -241,11 +281,11 @@
 	/**
 	 * Key cache của 1 component: tiền tố + phiên bản + URL đầy đủ. Dùng URL nên
 	 * các dự án khác nhau trên cùng domain (ví dụ GitHub Pages) không đè cache nhau.
-	 * @param {string} name - tên component
+	 * @param {string} url - URL đầy đủ của component
 	 * @returns {string}
 	 */
-	function cacheKey(name) {
-		return versionPrefix() + denUrl(name)
+	function cacheKey(url) {
+		return versionPrefix() + url
 	}
 
 	/** Phiên bản cache đã được dọn bản cũ. */
@@ -357,8 +397,13 @@
 	 * @example RC.forage('user-card').then((html) => console.log(html))
 	 */
 	function forage(name) {
-		const url = denUrl(name)
-		const key = cacheKey(name)
+		let url
+		try {
+			url = denUrl(name)
+		} catch (error) {
+			return Promise.reject(error)
+		}
+		const key = cacheKey(url)
 		if (config.cache) {
 			pruneDen()
 			const cached = cacheGet(key)
@@ -366,7 +411,7 @@
 		}
 		if (foraging[url]) return foraging[url]
 
-		foraging[url] = fetch(url)
+		foraging[url] = fetchWithTimeout(url)
 			.then(function (response) {
 				if (!response.ok) {
 					throw new Error('không tha được component ' + name + ' (' + response.status + ')')
@@ -429,6 +474,7 @@
 							.join('')
 					: wash(html, data)
 				node.insertAdjacentHTML(mode, content)
+				befriend(node)
 				log('drop:', name, '->', target)
 				return node
 			})
@@ -481,7 +527,7 @@
 	 */
 	function cleanDen(name) {
 		try {
-			if (name) return window.localStorage.removeItem(cacheKey(name))
+			if (name) return window.localStorage.removeItem(cacheKey(denUrl(name)))
 			Object.keys(window.localStorage)
 				.filter(function (k) {
 					return k.indexOf(config.cachePrefix) === 0
@@ -673,6 +719,52 @@
 	}
 
 	/**
+	 * Giúp các Trick đặt trên thẻ không bấm được bằng bàn phím (div, span...) dùng được
+	 * với bàn phím: thêm tabindex="0" và role="button" nếu chưa có.
+	 * Chạy khi nạp trang và sau mỗi lần drop / swap. Tắt bằng config.keyboard = false.
+	 * @param {Element} root - vùng cần xử lý
+	 */
+	function befriend(root) {
+		if (!config.keyboard || !root || typeof root.querySelectorAll !== 'function') return
+		const selector = toList(config.trickAttribute)
+			.map(function (attr) {
+				return '[' + attr + ']'
+			})
+			.join(',')
+		root.querySelectorAll(selector).forEach(function (el) {
+			if (el.tabIndex >= 0 || el.hasAttribute('tabindex') || el.isContentEditable) return
+			el.setAttribute('tabindex', '0')
+			if (!el.hasAttribute('role')) el.setAttribute('role', 'button')
+		})
+	}
+
+	/** Xử lý toàn trang (gọi khi trang đã sẵn sàng). */
+	function befriendPage() {
+		befriend(document.body)
+	}
+
+	/**
+	 * Bàn chân cho bàn phím: Enter / Space trên phần tử đang được chọn (focus) có
+	 * data-rc-trick sẽ kích hoạt Trick như khi bấm chuột. Bỏ qua ô nhập liệu, và bỏ qua
+	 * button / a / summary khi trigger là click vì trình duyệt đã tự phát sự kiện click.
+	 * @param {KeyboardEvent} e
+	 */
+	function pawKey(e) {
+		if (!config.keyboard || (e.key !== 'Enter' && e.key !== ' ')) return
+		if (e.defaultPrevented || e.repeat || e.isComposing) return
+		const node = startNode(e)
+		if (!node || node.nodeType !== 1 || node.isContentEditable) return
+		if (/^(INPUT|SELECT|TEXTAREA)$/.test(node.tagName)) return
+		if (config.trigger === 'click' && /^(BUTTON|A|SUMMARY)$/.test(node.tagName)) return
+		const own = toList(config.trickAttribute).some(function (attr) {
+			return node.getAttribute(attr)
+		})
+		if (!own) return
+		e.preventDefault()
+		paw(e)
+	}
+
+	/**
 	 * Bàn chân: xử lý sự kiện kích hoạt (config.trigger). Lấy tên hành động từ
 	 * data-rc-trick gần nhất, gọi Instinct (nếu có) rồi Trick (nếu có) cùng tên.
 	 *   - Trick dạng hàm nhận (detail, event), detail gồm about, các thuộc tính
@@ -731,7 +823,7 @@
 	/**
 	 * Mặt nạ: xử lý sự kiện mousemove, hiển thị bảng thông tin (about, tên Trick,
 	 * thẻ, vị trí, kích thước, toạ độ chuột) của node dưới con trỏ.
-	 * Chỉ chạy khi config.mask = true và trang có node #config.maskNodeId.
+	 * Chỉ được gắn khi config.mask = true, và chỉ hiện khi trang có node #config.maskNodeId.
 	 * @param {MouseEvent} event
 	 */
 	function mask(event) {
@@ -764,17 +856,25 @@
 	}
 
 	let awake = false
-	let boundTrigger = null
+	/** Các sự kiện đang gắn: { trigger, mask }. */
+	let bound = null
 
 	/**
-	 * Đánh thức gấu mèo: gắn Paw vào sự kiện config.trigger và Mask vào mousemove.
+	 * Đánh thức gấu mèo: gắn Paw vào sự kiện config.trigger và phím Enter / Space,
+	 * gắn Mask vào mousemove (chỉ khi config.mask = true).
 	 * Được gọi tự động khi nạp thư viện.
 	 */
 	function wake() {
 		if (awake) return
-		boundTrigger = config.trigger
-		document.addEventListener(boundTrigger, paw)
-		document.addEventListener('mousemove', mask)
+		bound = { trigger: config.trigger, mask: !!config.mask }
+		document.addEventListener(bound.trigger, paw)
+		document.addEventListener('keydown', pawKey)
+		if (bound.mask) document.addEventListener('mousemove', mask)
+		if (document.readyState === 'loading') {
+			document.addEventListener('DOMContentLoaded', befriendPage, { once: true })
+		} else {
+			befriendPage()
+		}
 		awake = true
 	}
 
@@ -783,7 +883,8 @@
 	 */
 	function sleep() {
 		if (!awake) return
-		document.removeEventListener(boundTrigger, paw)
+		document.removeEventListener(bound.trigger, paw)
+		document.removeEventListener('keydown', pawKey)
 		document.removeEventListener('mousemove', mask)
 		awake = false
 	}

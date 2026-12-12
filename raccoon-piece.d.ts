@@ -1,4 +1,4 @@
-// Kiểu TypeScript cho Raccoon Piece 1.1.0
+// Kiểu TypeScript cho Raccoon Piece 1.2.0
 // Dùng được cả khi nhúng bằng <script> (biến global RC) lẫn khi import qua bundler.
 
 declare const RC: RC.API
@@ -43,6 +43,10 @@ declare namespace RC {
 		maskNodeId: string
 		mask: boolean
 		log: boolean
+		/** Thời gian tối đa (ms) để tải 1 component; 0 = chờ mãi. */
+		timeout: number
+		/** Cho Trick trên div / span dùng được bằng bàn phím. */
+		keyboard: boolean
 		onError: (error: unknown, info: ErrorInfo) => void
 	}
 
