@@ -1,0 +1,78 @@
+# Raccoon Piece
+
+> Tiny vanilla-JS front-end library (one file, no dependencies, no build step). "Den" loads HTML component files and fills them with data; "Paw" runs JS actions ("Tricks") declared in HTML with data-rc-trick, through event delegation. Loops and conditions stay in your own JS; the library stays small.
+
+- Docs (Vietnamese): https://github.com/trungctr/raccoon-piece#readme
+- Demo: https://trungctr.github.io/raccoon-piece/
+- Versions and embed tags with SRI: https://trungctr.github.io/raccoon-piece/releases/versions.json
+- Types: raccoon-piece.d.ts
+
+## Install
+
+```html
+<script src="https://trungctr.github.io/raccoon-piece/releases/<version>/raccoon-piece.js" integrity="<sha384 from versions.json>" crossorigin="anonymous"></script>
+```
+
+Load it with a normal <script> (not async), so it records the page's original HTML before other code inserts content. Global: `RC` (alias `RaccoonPiece`). CommonJS: `module.exports = RC`. Browser only.
+
+## Den: components
+
+A component is a file `<componentPath><name>.html` (default `components/`).
+
+- `RC.drop(name, target, data?, mode?) -> Promise<Element>`: fetch component, fill with data, insert into target (id or Element). data may be an array (one copy per item). mode: 'beforeend' (default), 'afterbegin', 'beforebegin', 'afterend'. Calls on the same target insert in call order.
+- `RC.swap(name, target, data?, mode?)`: same, but empties target first (only when the component is ready).
+- `RC.forage(name) -> Promise<string>`: get the template (cached).
+- `RC.wash(template, data?, escape?) -> string`: fill a template string.
+- `RC.cleanDen(name?)`: clear cache (no name = all dens).
+- `RC.den(options) -> Den` or `RC.den('folder/', 'component', ...)`: a separate den with its own domain, componentPath, allow, cache, cacheVersion, escape, timeout, name. Den has name, drop, swap, forage, wash, cleanDen. Paw is shared.
+
+Template syntax (no loops, no conditions):
+- `{{key}}`: HTML-escaped value; `{{user.name}}` nested; null/undefined -> ''; missing key is left as is.
+- `{{{key}}}`: raw HTML, only for trusted data.
+- wash is context-aware: in URL attributes (href, src, action, formaction, poster, data, ...) only relative URLs, http(s):, mailto:, tel:, sms:, data:image/ are allowed, anything else becomes '#rc-blocked' (RC_UNSAFE_URL, reported). An escaped `{{key}}` inside on* attributes, unquoted attribute values, or inside a tag outside an attribute value throws RC_UNSAFE_TEMPLATE. Always quote attributes: attr="{{key}}".
+- <script> inside components does not run. Use Tricks.
+
+Component names must match /^[\w-][\w.-]*(\/[\w-][\w.-]*)*$/ (no '..', no leading '/', no '?', '#', '%', '\\', ':'). The final URL must stay inside componentPath on the allowed origin (also after redirects). Optional `allow` list: ['user-card', 'admin/'] (entry ending with '/' or '/*' = whole folder). There is no switch to turn these checks off.
+
+## Paw: actions
+
+```html
+<button data-rc-trick="feed" data-rc-about="Feed Bong" data-raccoon="r1">Feed</button>
+```
+
+```js
+const off = RC.trick('feed', (detail, event) => { /* detail = { about: 'Feed Bong', raccoon: 'r1' } */ })
+RC.instinct('feed', () => {}) // runs before the Trick with the same name
+RC.trick({ open: fn, close: fn }) // many at once, returns one off()
+RC.trick('save', { details: { 'data-id': '' }, enforce: (detail) => detail['data-id'] }) // object form
+RC.forget('feed')
+```
+
+- On click (config.trigger), Paw climbs from the clicked node to the nearest trusted element with data-rc-trick, runs the Instinct, then the Trick.
+- detail: `about` (nearest data-rc-about) + every data-* on the way up (camelCase, nearest wins, data-rc-* excluded) + config.defaultDetails. Missing values are undefined.
+- Works inside open Shadow DOM. Does not stop propagation. Tricks on div/span get tabindex="0" and role="button" and run with Enter / Space.
+
+Trust (3.0+): only trusted elements can trigger Tricks or contribute data-* to detail. Trusted automatically: the page's original HTML (recorded once when the DOM is ready) and HTML created by RC.drop / RC.swap / den.drop. Anything else (innerHTML, createElement, cloneNode, web component shadow DOM, user or AI generated HTML) is ignored with RC_UNTRUSTED until you call `RC.trust(node)` (Element, DocumentFragment, ShadowRoot or id). Only trust HTML you wrote yourself.
+
+## Calling Tricks from code / AI agent tools
+
+- `RC.tricks() -> string[]`: names of usable Tricks.
+- `RC.perform(name, detail?) -> Promise<result>`: run the Instinct and Trick without a DOM event; event is a CustomEvent 'rc:perform' with no target. Errors are reported to onError and also reject the Promise. Unknown name rejects with RC_NO_TRICK.
+
+```js
+const tools = RC.tricks().map((name) => ({ name, run: (args) => RC.perform(name, args) }))
+```
+
+## Errors
+
+Every error from a Trick, Instinct, drop or wash is isolated and sent to `config.onError(error, info)`; info = { type: 'trick' | 'instinct' | 'den' | 'wash', name, target?, den?, detail?, event? }. Library errors have `error.code`:
+
+RC_NAME_BLOCKED, RC_NOT_ALLOWED, RC_OUT_OF_DOMAIN, RC_OUT_OF_PATH, RC_HTTP (error.status), RC_TIMEOUT, RC_NO_TARGET, RC_BAD_MODE, RC_UNSAFE_URL, RC_UNSAFE_TEMPLATE, RC_UNTRUSTED, RC_NO_TRICK.
+
+## Config (RC.configure(options))
+
+componentPath 'components/', domain null, allow null, cache 'memory' | 'local' | false, cacheVersion '', cachePrefix 'rc-den:', minifyComponent false, escape true, timeout 10000, trigger 'click', trickAttribute 'data-rc-trick', aboutAttribute 'data-rc-about', defaultDetails [], keyboard true, mask false, maskNodeId 'rc-mask', log false, onError console.error.
+
+## Other
+
+RC.version, RC.config, RC.climb(node, attr), RC.wake(), RC.sleep(), RC.paw(event), RC.mask(event), RC.legacy() (1.x globals). Old names (loadComponent, render, addComponent, fetchComponent, clearComponentCache, spell, mantra, observation, invoke, inspect, start, stop) are deprecated aliases.

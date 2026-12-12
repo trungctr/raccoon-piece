@@ -17,6 +17,12 @@
 		if (a !== b) throw new Error((label ? label + ': ' : '') + 'mong đợi ' + b + ', nhận ' + a)
 	}
 
+	/** Chèn HTML test vào sandbox và tin cậy nó (HTML do chính test viết). */
+	function put(html) {
+		sandbox.innerHTML = html
+		RC.trust(sandbox)
+	}
+
 	function click(node, init) {
 		node.dispatchEvent(new MouseEvent('click', Object.assign({ bubbles: true, composed: true }, init)))
 	}
@@ -51,7 +57,7 @@
 	})
 
 	await test('drop: chèn đúng thứ tự gọi dù file tải xong lệch nhau', async () => {
-		sandbox.innerHTML = '<div id="box"></div>'
+		put('<div id="box"></div>')
 		await Promise.all([
 			RC.drop('slow-a', 'box'),
 			RC.drop('fast-b', 'box'),
@@ -61,13 +67,13 @@
 	})
 
 	await test('drop: mảng dữ liệu thả lần lượt từng phần tử', async () => {
-		sandbox.innerHTML = '<div id="box"></div>'
+		put('<div id="box"></div>')
 		await RC.drop('item', 'box', [{ v: 1 }, { v: 2 }, { v: 3 }])
 		eq(document.getElementById('box').textContent, '123')
 	})
 
 	await test('swap: dọn rồi thả, nhận cả Element', async () => {
-		sandbox.innerHTML = '<div id="box">cũ</div>'
+		put('<div id="box">cũ</div>')
 		await RC.swap('item', document.getElementById('box'), { v: 'mới' })
 		eq(document.getElementById('box').innerHTML, '<i>mới</i>')
 	})
@@ -117,7 +123,7 @@
 	/* ------------------------------------------------------------ Nhiều den */
 
 	await test('RC.den: thư mục riêng, cài đặt khác lấy theo config chung', async () => {
-		sandbox.innerHTML = '<div id="box"></div>'
+		put('<div id="box"></div>')
 		const a = RC.den({ name: 'a', componentPath: 'fixtures/den-a/' })
 		eq(a.name, 'a')
 		await a.drop('item', 'box', { v: 1 })
@@ -193,7 +199,7 @@
 			console.warn = realWarn
 		}
 		eq(warns.length, 1, 'cảnh báo trigger')
-		sandbox.innerHTML = '<div id="box"></div>'
+		put('<div id="box"></div>')
 		await d.drop('khong-co', 'box').catch(() => {})
 		eq(errors[0], { type: 'den', name: 'khong-co', target: 'box', den: 'shop' })
 		let blocked = false
@@ -215,8 +221,7 @@
 	await test('trick: detail gồm about + data-*, thiếu thì undefined', () => {
 		let got
 		const off = RC.trick('t-detail', (d) => (got = d))
-		sandbox.innerHTML =
-			'<div data-user-id="u1"><button data-rc-trick="t-detail" data-rc-about="Chào">x</button></div>'
+		put('<div data-user-id="u1"><button data-rc-trick="t-detail" data-rc-about="Chào">x</button></div>')
 		click(sandbox.querySelector('button'))
 		off()
 		eq(got, { about: 'Chào', userId: 'u1' })
@@ -226,7 +231,7 @@
 	await test('trick dạng object: chỉ dò thuộc tính khai báo', () => {
 		let got
 		const off = RC.trick('t-spec', { details: { 'data-a': '', 'data-b': '' }, enforce: (d) => (got = d) })
-		sandbox.innerHTML = '<p data-a="1" data-c="3"><button data-rc-trick="t-spec">x</button></p>'
+		put('<p data-a="1" data-c="3"><button data-rc-trick="t-spec">x</button></p>')
 		click(sandbox.querySelector('button'))
 		off()
 		eq(got, { 'data-a': '1' })
@@ -246,8 +251,7 @@
 			}),
 			RC.trick('t-ok', () => ran.push('t-ok'))
 		]
-		sandbox.innerHTML =
-			'<button data-rc-trick="t-iso"></button><button data-rc-trick="t-async"></button><button data-rc-trick="t-ok"></button>'
+		put('<button data-rc-trick="t-iso"></button><button data-rc-trick="t-async"></button><button data-rc-trick="t-ok"></button>')
 		sandbox.querySelectorAll('button').forEach((b) => click(b))
 		await wait(20)
 		offs.forEach((off) => off())
@@ -270,7 +274,7 @@
 			}),
 			RC.trick('t-good', () => ran.push('ok'))
 		]
-		sandbox.innerHTML = '<button data-rc-trick="t-bad"></button><button data-rc-trick="t-good"></button>'
+		put('<button data-rc-trick="t-bad"></button><button data-rc-trick="t-good"></button>')
 		sandbox.querySelectorAll('button').forEach((b) => click(b))
 		console.error = realError
 		offs.forEach((off) => off())
@@ -281,7 +285,7 @@
 		const ran = []
 		const off = RC.trick('t-md', () => ran.push('md'))
 		RC.configure({ trigger: 'mousedown' })
-		sandbox.innerHTML = '<button data-rc-trick="t-md"></button>'
+		put('<button data-rc-trick="t-md"></button>')
 		const b = sandbox.querySelector('button')
 		b.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 2 }))
 		b.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
@@ -297,7 +301,7 @@
 		RC.trick('t-forget', () => ran.push('trick2'))
 		off()
 		RC.forget('t-forget')
-		sandbox.innerHTML = '<button data-rc-trick="t-off"></button><button data-rc-trick="t-forget"></button>'
+		put('<button data-rc-trick="t-off"></button><button data-rc-trick="t-forget"></button>')
 		sandbox.querySelectorAll('button').forEach((b) => click(b))
 		eq(ran, [])
 	})
@@ -316,9 +320,10 @@
 	await test('Shadow DOM: bấm nút bên trong vẫn gọi được Trick', () => {
 		let got
 		const off = RC.trick('t-shadow', (d) => (got = d))
-		sandbox.innerHTML = '<div data-host="h"><span id="host"></span></div>'
+		put('<div data-host="h"><span id="host"></span></div>')
 		const root = document.getElementById('host').attachShadow({ mode: 'open' })
 		root.innerHTML = '<button data-rc-trick="t-shadow" data-inner="i">x</button>'
+		RC.trust(root) // Shadow DOM do code tự tạo: tin cậy bằng RC.trust
 		click(root.querySelector('button'))
 		off()
 		eq(got, { inner: 'i', host: 'h' })
@@ -329,7 +334,7 @@
 		const off = RC.trick('t-prop', () => {})
 		const listener = () => (reached = true)
 		window.addEventListener('click', listener)
-		sandbox.innerHTML = '<button data-rc-trick="t-prop"></button>'
+		put('<button data-rc-trick="t-prop"></button>')
 		click(sandbox.querySelector('button'))
 		window.removeEventListener('click', listener)
 		off()
@@ -337,7 +342,7 @@
 	})
 
 	await test('climb trả null; observation (tên cũ) trả n/a', () => {
-		sandbox.innerHTML = '<p data-x="1"><b></b></p>'
+		put('<p data-x="1"><b></b></p>')
 		const b = sandbox.querySelector('b')
 		eq([RC.climb(b, 'data-x'), RC.climb(b, 'data-y'), RC.observation(b, 'data-y')], ['1', null, 'n/a'])
 	})
@@ -349,7 +354,7 @@
 	await test('RC.legacy(): hàm global cũ và comptTarget dùng được', () => {
 		let got
 		const off = RC.trick('t-legacy', (d) => (got = d.about))
-		sandbox.innerHTML = '<button comptTarget="t-legacy" comptAbout="cũ">x</button>'
+		put('<button comptTarget="t-legacy" comptAbout="cũ">x</button>')
 		click(sandbox.querySelector('button'))
 		const before = got
 		RC.legacy()
@@ -414,7 +419,7 @@
 			[await tryLoad(d, 'item'), await tryLoad(d, 'den-a/item'), await tryLoad(d, 'fast-b'), await tryLoad(d, 'item2')],
 			['tải', 'tải', 'chặn', 'chặn']
 		)
-		sandbox.innerHTML = '<div id="box"></div>'
+		put('<div id="box"></div>')
 		await d.drop('fast-b', 'box').catch(() => {})
 		eq(errors.length, 1)
 		eq(/allow/.test(errors[0]), true, 'báo rõ lý do')
@@ -481,11 +486,12 @@
 	await test('bàn phím: div có Trick nhận tabindex, role và chạy bằng Enter / Space', async () => {
 		const ran = []
 		const off = RC.trick('t-key', (d) => ran.push(d.k))
-		sandbox.innerHTML = '<div id="box"></div>'
+		put('<div id="box"></div>')
 		RC.configure({ cache: false })
 		await RC.drop('item', 'box', { v: 1 })
 		document.getElementById('box').insertAdjacentHTML('beforeend', '<div data-rc-trick="t-key" data-k="1">x</div>')
-		await RC.drop('item', 'box', { v: 2 }) // lần drop sau xử lý cả node mới
+		RC.trust('box') // HTML tự chèn: tin cậy bằng RC.trust (tự nhận tabindex, role)
+		await RC.drop('item', 'box', { v: 2 })
 		const div = sandbox.querySelector('[data-rc-trick="t-key"]')
 		eq([div.getAttribute('tabindex'), div.getAttribute('role')], ['0', 'button'])
 		const key = (el, k) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
@@ -499,8 +505,7 @@
 	await test('bàn phím: bỏ qua ô nhập liệu và nút thật (trình duyệt tự phát click)', () => {
 		const ran = []
 		const off = RC.trick('t-key2', () => ran.push('x'))
-		sandbox.innerHTML =
-			'<div data-rc-trick="t-key2"><input id="i"></div><button id="b" data-rc-trick="t-key2"></button>'
+		put('<div data-rc-trick="t-key2"><input id="i"></div><button id="b" data-rc-trick="t-key2"></button>')
 		const key = (el) => el.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }))
 		key(document.getElementById('i'))
 		key(document.getElementById('b'))
@@ -510,7 +515,7 @@
 
 	await test('mask: mặc định tắt, chỉ nghe chuột khi bật', () => {
 		eq(RC.config.mask, false)
-		sandbox.innerHTML = '<div id="rc-mask"></div><p data-rc-about="đoạn văn">x</p>'
+		put('<div id="rc-mask"></div><p data-rc-about="đoạn văn">x</p>')
 		const panel = document.getElementById('rc-mask')
 		const move = () => sandbox.querySelector('p').dispatchEvent(new MouseEvent('mousemove', { bubbles: true }))
 		RC.configure({ mask: false })
@@ -519,6 +524,147 @@
 		RC.configure({ mask: true })
 		move()
 		eq([off, panel.innerText.split('\n')[0]], ['', 'đoạn văn'])
+	})
+
+	/* ------------------------------------------------------------ 3.0.0 */
+
+	await test('tin cậy: HTML gốc của trang và HTML do RC.drop tạo ra gọi được Trick', async () => {
+		const got = []
+		const off = RC.trick({ 't-static': (d) => got.push(d.from), 't-comp': (d) => got.push(d.from) })
+		click(document.querySelector('[data-rc-trick="t-static"]'))
+		sandbox.innerHTML = '<div id="box"></div>'
+		await RC.drop('with-script', 'box')
+		click(sandbox.querySelector('[data-rc-trick="t-comp"]'))
+		off()
+		eq(got, ['page', 'comp'])
+		eq(window.__ranScript, undefined, '<script> trong component không chạy')
+	})
+
+	await test('tin cậy: HTML lạ chèn bằng innerHTML không gọi được Trick, chỉ báo 1 lần', async () => {
+		const ran = []
+		const errors = []
+		RC.configure({ onError: (e, info) => errors.push([e.code, info.name]) })
+		const off = RC.trick('t-evil', () => ran.push('x'))
+		sandbox.innerHTML = '<p data-rc-trick="t-evil" data-id="999">bình luận</p>'
+		const p = sandbox.querySelector('p')
+		click(p)
+		click(p)
+		p.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+		off()
+		eq([ran, errors], [[], [['RC_UNTRUSTED', 't-evil']]])
+		await RC.drop('item', sandbox, { v: 1 }) // drop xử lý bàn phím cho cả vùng đích
+		eq(p.hasAttribute('tabindex'), false, 'không thêm tabindex cho HTML lạ')
+	})
+
+	await test('tin cậy: bấm HTML lạ nằm trong vùng đáng tin thì chạy Trick bên ngoài, bỏ data-* lạ', () => {
+		let got
+		RC.configure({ onError: () => {} })
+		const off = RC.trick({ 't-outer': (d) => (got = d), 't-inner': () => (got = 'inner') })
+		put('<div data-rc-trick="t-outer" data-id="1" data-rc-about="Mở bài"><div id="ugc"></div></div>')
+		document.getElementById('ugc').innerHTML =
+			'<span data-rc-trick="t-inner" data-id="999" data-extra="lạ" data-rc-about="lạ">x</span>'
+		click(sandbox.querySelector('span'))
+		off()
+		eq(got, { about: 'Mở bài', id: '1' })
+	})
+
+	await test('tin cậy: RC.trust() bật lại; gọi lại wake() không tin cậy HTML chèn sau', () => {
+		const ran = []
+		RC.configure({ onError: () => {} })
+		const off = RC.trick('t-later', () => ran.push(1))
+		sandbox.innerHTML = '<button data-rc-trick="t-later">x</button>'
+		RC.configure({ trigger: 'mousedown' })
+		RC.configure({ trigger: 'click' })
+		click(sandbox.querySelector('button'))
+		RC.trust(sandbox.querySelector('button'))
+		click(sandbox.querySelector('button'))
+		off()
+		eq(ran, [1])
+	})
+
+	await test('wash: chặn URL nguy hiểm trong href / src, giữ URL bình thường', () => {
+		const errors = []
+		RC.configure({ onError: (e) => errors.push(e.code) })
+		const a = (u) => RC.wash('<a href="{{u}}">x</a>', { u: u })
+		const bad = ['javascript:alert(1)', ' JaVaScRiPt:alert(1)', 'java\nscript:alert(1)', 'vbscript:x', 'data:text/html,<b>', '\x01javascript:x']
+		eq(bad.map(a), bad.map(() => '<a href="#rc-blocked">x</a>'))
+		const good = ['https://a.vn/x?q=1&b=2', '/path', 'page.html#top', 'mailto:a@b.vn', 'tel:123', 'data:image/png;base64,AAA', '?q=javascript:1']
+		eq(good.map((u) => a(u).indexOf('#rc-blocked')), good.map(() => -1))
+		eq(RC.wash('<a href="{{a}}{{b}}">', { a: 'javascript', b: ':alert(1)' }), '<a href="#rc-blocked">', 'ghép nhiều khoá')
+		eq(RC.wash("<img alt='a>b' src='{{u}}'>", { u: 'javascript:x' }), "<img alt='a>b' src='#rc-blocked'>", 'dấu > trong thuộc tính khác')
+		eq(RC.wash('<iframe src="{{{u}}}">', { u: '&#106;avascript:x' }), '<iframe src="#rc-blocked">', '{{{}}} giải mã ký tự HTML')
+		eq(RC.wash('<p title="{{u}}">{{u}}</p>', { u: 'javascript:x' }), '<p title="javascript:x">javascript:x</p>', 'ngoài thuộc tính URL thì giữ nguyên')
+		eq(errors.length, bad.length + 3)
+	})
+
+	await test('wash: {{khoá}} trong on*, giá trị không nháy hoặc ngoài giá trị thuộc tính thì báo lỗi', () => {
+		const code = (t) => {
+			try {
+				RC.wash(t, { x: '1' })
+				return 'ok'
+			} catch (e) {
+				return e.code
+			}
+		}
+		eq(
+			[code('<button onclick="go({{x}})">'), code('<a title={{x}}>'), code('<div {{x}}>'), code('<div class="{{x}}" {{x}}>'), code("<div ONCLICK='{{x}}'>")],
+			['RC_UNSAFE_TEMPLATE', 'RC_UNSAFE_TEMPLATE', 'RC_UNSAFE_TEMPLATE', 'RC_UNSAFE_TEMPLATE', 'RC_UNSAFE_TEMPLATE']
+		)
+		eq([code('<div class="{{x}}">{{x}}</div>'), code('<!-- <div {{x}}> -->'), code('a < {{x}}'), code('<div {{{x}}}>')], ['ok', 'ok', 'ok', 'ok'])
+	})
+
+	await test('error.code: lỗi có mã cố định', async () => {
+		const code = (p) => p.then(() => 'ok', (e) => e.code)
+		const realFetch = window.fetch
+		window.fetch = (url, opts) =>
+			/hang/.test(url)
+				? new Promise((resolve, reject) => opts.signal.addEventListener('abort', () => reject(new Error('abort'))))
+				: realFetch(url, opts)
+		RC.configure({ onError: () => {}, timeout: 50 })
+		try {
+			eq(
+				[
+					await code(RC.forage('../x')),
+					await code(RC.den({ allow: ['a'] }).forage('b')),
+					await code(RC.forage('khong-co')),
+					await code(RC.forage('hang')),
+					await code(RC.drop('item', 'khong-co-node')),
+					await code(RC.drop('item', sandbox, {}, 'giua'))
+				],
+				['RC_NAME_BLOCKED', 'RC_NOT_ALLOWED', 'RC_HTTP', 'RC_TIMEOUT', 'RC_NO_TARGET', 'RC_BAD_MODE']
+			)
+		} finally {
+			window.fetch = realFetch
+		}
+	})
+
+	await test('RC.perform / RC.tricks: gọi Trick bằng code, lỗi vẫn báo về onError', async () => {
+		const order = []
+		const errors = []
+		RC.configure({ onError: (e, info) => errors.push(info.name + ':' + (e.code || e.message)) })
+		const off = RC.trick({
+			'p-add': (d, e) => {
+				order.push('trick:' + e.type)
+				return Number(d.a) + Number(d.b)
+			},
+			'p-obj': { details: { 'data-x': '' }, enforce: (d) => 'obj:' + d['data-x'] },
+			'p-bad': () => {
+				throw new Error('hỏng')
+			}
+		})
+		const offI = RC.instinct('p-add', () => order.push('instinct'))
+		try {
+			eq(await RC.perform('p-add', { a: 2, b: 3 }), 5)
+			eq(await RC.perform('p-obj', { 'data-x': '1' }), 'obj:1')
+			eq(await RC.perform('p-bad').then(() => 'ok', (e) => e.message), 'hỏng')
+			eq(await RC.perform('p-khong-co').then(() => 'ok', (e) => e.code), 'RC_NO_TRICK')
+			eq(RC.tricks().filter((n) => n.indexOf('p-') === 0), ['p-add', 'p-bad', 'p-obj'])
+		} finally {
+			off()
+			offI()
+		}
+		eq(order, ['instinct', 'trick:rc:perform'])
+		eq(errors, ['p-bad:hỏng', 'p-khong-co:RC_NO_TRICK'])
 	})
 
 	/* ------------------------------------------------------------ Kết quả */

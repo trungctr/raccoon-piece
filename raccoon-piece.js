@@ -1,5 +1,5 @@
 /*
- * RACCOON PIECE 🦝 v2.2.0
+ * RACCOON PIECE 🦝 v3.0.0
  * Thư viện front-end tí hon, không phụ thuộc thư viện khác, gồm 2 phần:
  *   1. Den (hang) - tha component HTML từ server về, cất vào hang (localStorage)
  *                   và "rửa" chúng cùng dữ liệu vào các chỗ {{biến}}
@@ -46,6 +46,14 @@
  *
  *   // Trick trên <div>, <span> tự nhận tabindex + role="button" để dùng được bằng Enter / Space
  *
+ *   // chỉ phần tử đáng tin mới gọi được Trick: HTML gốc của trang và HTML do RC.drop tạo ra;
+ *   // HTML do code của bạn tự chèn thì gọi RC.trust(node)
+ *   RC.trust(toolbar)
+ *
+ *   // gọi Trick bằng code (ví dụ làm tool cho AI agent), xem danh sách Trick
+ *   await RC.perform('openChat', { userId: '7' })
+ *   RC.tricks() // ['openChat', ...]
+ *
  *   // cấu hình
  *   RC.configure({ componentPath: 'views/', mask: true })
  *
@@ -60,7 +68,7 @@
 	// thư viện chỉ chạy trên trình duyệt
 	if (!window || !document) return
 
-	const VERSION = '2.2.0'
+	const VERSION = '3.0.0'
 
 	/* =====================================================================
 	 * CẤU HÌNH
@@ -173,6 +181,19 @@
 		if (config.log) {
 			console.log.apply(console, ['[RC]'].concat([].slice.call(arguments)))
 		}
+	}
+
+	/**
+	 * Tạo lỗi kèm mã cố định (error.code), để code và AI agent xử lý lỗi theo mã
+	 * thay vì phải đọc câu chữ.
+	 * @param {string} code - ví dụ 'RC_NAME_BLOCKED'
+	 * @param {string} message - mô tả cho người đọc
+	 * @returns {Error}
+	 */
+	function fail(code, message) {
+		const error = new Error(message)
+		error.code = code
+		return error
 	}
 
 	/**
@@ -370,20 +391,20 @@
 	 */
 	function denUrl(own, name) {
 		if (typeof name !== 'string' || !SAFE_NAME.test(name)) {
-			throw new Error('tên component "' + name + '" không hợp lệ (chỉ dùng chữ, số, _ - . và / giữa các thư mục), đã chặn')
+			throw fail('RC_NAME_BLOCKED', 'tên component "' + name + '" không hợp lệ (chỉ dùng chữ, số, _ - . và / giữa các thư mục), đã chặn')
 		}
 		const allow = setting(own, 'allow')
 		if (allow && !allowed(allow, name)) {
-			throw new Error('component "' + name + '" không có trong danh sách allow, đã chặn')
+			throw fail('RC_NOT_ALLOWED', 'component "' + name + '" không có trong danh sách allow, đã chặn')
 		}
 		const base = denBase(own)
 		const url = new URL(setting(own, 'componentPath') + name + '.html', base)
 		const origin = new URL(base).origin
 		if (url.origin !== origin) {
-			throw new Error('component "' + name + '" trỏ ra ngoài ' + origin + ', đã chặn')
+			throw fail('RC_OUT_OF_DOMAIN', 'component "' + name + '" trỏ ra ngoài ' + origin + ', đã chặn')
 		}
 		if (url.href.indexOf(denRoot(own)) !== 0 || url.search || url.hash) {
-			throw new Error('component "' + name + '" nằm ngoài thư mục ' + denRoot(own) + ', đã chặn')
+			throw fail('RC_OUT_OF_PATH', 'component "' + name + '" nằm ngoài thư mục ' + denRoot(own) + ', đã chặn')
 		}
 		return url.href
 	}
@@ -403,7 +424,7 @@
 		return fetch(url, { signal: controller.signal })
 			.catch(function (error) {
 				if (controller.signal.aborted) {
-					throw new Error('quá ' + timeout + 'ms vẫn chưa tải xong ' + url)
+					throw fail('RC_TIMEOUT', 'quá ' + timeout + 'ms vẫn chưa tải xong ' + url)
 				}
 				throw error
 			})
@@ -509,28 +530,168 @@
 		return value
 	}
 
+	/** Thuộc tính chứa URL: dữ liệu đổ vào đây không được mang javascript:, vbscript:... */
+	const URL_ATTRS = /^(href|src|action|formaction|poster|data|background|cite|codebase|manifest|xlink:href)$/
+
+	/**
+	 * URL có an toàn không: đường dẫn tương đối, http(s), mailto, tel, sms hoặc data:image/.
+	 * Giải mã ký tự HTML và bỏ ký tự điều khiển / khoảng trắng như trình duyệt trước khi xét.
+	 * @param {string} value - giá trị thuộc tính (đã mã hoá HTML)
+	 * @returns {boolean}
+	 */
+	function safeUrl(value) {
+		let url = value
+		if (url.indexOf('&') >= 0) {
+			const box = document.createElement('textarea')
+			box.innerHTML = url
+			url = box.value
+		}
+		url = url.replace(/[\x00-\x20\x7f-\x9f]+/g, '').toLowerCase()
+		const scheme = /^([a-z][a-z0-9+.-]*):/.exec(url)
+		return !scheme || /^(https?|mailto|tel|sms)$/.test(scheme[1]) || url.indexOf('data:image/') === 0
+	}
+
+	/** Khoảng trắng trong HTML. */
+	const SPACE = /[\t\n\f\r ]/
+
 	/**
 	 * "Rửa" template cùng dữ liệu: thay các chỗ {{khoá}} bằng data[khoá].
 	 *   - {{khoá}}: mã hoá ký tự HTML (khi escape = true, mặc định)
 	 *   - {{{khoá}}}: chèn nguyên HTML, chỉ dùng với dữ liệu bạn tin tưởng
 	 * Hỗ trợ khoá lồng nhau {{user.name}}. Giá trị null / undefined thành chuỗi rỗng.
 	 * Các khoá không có trong data được giữ nguyên.
+	 *
+	 * wash hiểu vị trí của từng {{khoá}} trong HTML và luôn chặn các chỗ mà mã hoá HTML
+	 * không đủ an toàn:
+	 *   - thuộc tính URL (href, src, action...) chỉ nhận đường dẫn tương đối, http(s),
+	 *     mailto, tel, sms, data:image/; URL khác (javascript:...) thành '#rc-blocked'
+	 *     và được báo về onError (RC_UNSAFE_URL)
+	 *   - {{khoá}} trong thuộc tính on* (onclick...), trong giá trị không có dấu nháy, hoặc
+	 *     nằm trong thẻ nhưng ngoài giá trị thuộc tính: báo lỗi RC_UNSAFE_TEMPLATE
 	 * @param {string} template - chuỗi HTML chứa các {{khoá}}
 	 * @param {Object} [data] - dữ liệu đổ vào template
 	 * @param {boolean} [escape=config.escape] - true = mã hoá ký tự HTML trong {{khoá}}
 	 * @returns {string} HTML đã đổ dữ liệu
+	 * @throws {Error} RC_UNSAFE_TEMPLATE khi {{khoá}} nằm ở chỗ không an toàn
 	 * @example RC.wash('<b>{{name}}</b>', { name: 'Bông' }) // '<b>Bông</b>'
 	 * @example RC.wash('{{user.name}}', { user: { name: 'Mochi' } }) // 'Mochi'
 	 * @example RC.wash('{{{icon}}}', { icon: '<i>🦝</i>' }) // '<i>🦝</i>'
+	 * @example RC.wash('<a href="{{u}}">', { u: 'javascript:alert(1)' }) // '<a href="#rc-blocked">'
 	 */
 	function wash(template, data, escape = config.escape) {
 		if (!data) return template
-		return template.replace(/\{\{\{([^{}]+)\}\}\}|\{\{([^{}]+)\}\}/g, function (match, raw, key) {
-			const value = pick(data, (raw !== undefined ? raw : key).trim())
-			if (value === MISSING) return match
-			const text = value === null || value === undefined ? '' : String(value)
-			return raw === undefined && escape ? escapeHtml(text) : text
-		})
+		const html = String(template)
+		const holes = /\{\{\{([^{}]+)\}\}\}|\{\{([^{}]+)\}\}/g
+		let hole = holes.exec(html)
+		let out = ''
+		// trạng thái đọc HTML: text, comment, tag, beforeAttr, attrName, afterAttrName,
+		// beforeValue, dq / sq (giá trị trong nháy kép / đơn), uq (giá trị không nháy)
+		let state = 'text'
+		let attr = ''
+		let valueAt = 0
+		let filled = false
+
+		function endValue() {
+			if (filled && URL_ATTRS.test(attr) && !safeUrl(out.slice(valueAt))) {
+				report(fail('RC_UNSAFE_URL', attr + '="' + out.slice(valueAt) + '" không an toàn, đã thay bằng #rc-blocked'), {
+					type: 'wash',
+					name: attr
+				})
+				out = out.slice(0, valueAt) + '#rc-blocked'
+			}
+			filled = false
+		}
+
+		function unsafe(key, why) {
+			throw fail('RC_UNSAFE_TEMPLATE', '{{' + key + '}} ' + why)
+		}
+
+		let i = 0
+		while (i < html.length) {
+			if (hole && hole.index === i) {
+				const raw = hole[1] !== undefined
+				const key = (raw ? hole[1] : hole[2]).trim()
+				const value = pick(data, key)
+				if (value === MISSING) {
+					out += hole[0]
+				} else {
+					const text = value === null || value === undefined ? '' : String(value)
+					const escaped = !raw && escape
+					if (escaped && /^(tag|beforeAttr|attrName|afterAttrName)$/.test(state)) {
+						unsafe(key, 'nằm trong thẻ nhưng ngoài giá trị thuộc tính; hãy đặt trong attr="..."')
+					}
+					if (state === 'beforeValue') {
+						state = 'uq'
+						valueAt = out.length
+						filled = false
+					}
+					if (escaped && state === 'uq') unsafe(key, 'nằm trong giá trị thuộc tính không có dấu nháy; hãy viết ' + attr + '="..."')
+					if (escaped && /^(dq|sq|uq)$/.test(state) && attr.indexOf('on') === 0) {
+						unsafe(key, 'nằm trong thuộc tính ' + attr + '; hãy dùng Trick thay cho ' + attr)
+					}
+					if (/^(dq|sq|uq)$/.test(state)) filled = true
+					out += escaped ? escapeHtml(text) : text
+				}
+				i += hole[0].length
+				hole = holes.exec(html)
+				continue
+			}
+
+			const c = html[i]
+			if (state === 'text') {
+				if (c === '<' && html.startsWith('<!--', i)) state = 'comment'
+				else if (c === '<' && /[A-Za-z/!?]/.test(html[i + 1] || '')) state = 'tag'
+			} else if (state === 'comment') {
+				if (html.startsWith('-->', i)) {
+					out += '-->'
+					i += 3
+					state = 'text'
+					continue
+				}
+			} else if (state === 'dq' || state === 'sq') {
+				if (c === (state === 'dq' ? '"' : "'")) {
+					endValue()
+					state = 'beforeAttr'
+				}
+			} else if (state === 'uq') {
+				if (SPACE.test(c) || c === '>') {
+					endValue()
+					state = c === '>' ? 'text' : 'beforeAttr'
+				}
+			} else if (c === '>') {
+				state = 'text'
+			} else if (state === 'tag') {
+				if (SPACE.test(c) || c === '/') state = 'beforeAttr'
+			} else if (state === 'beforeAttr') {
+				if (!SPACE.test(c) && c !== '/') {
+					state = 'attrName'
+					attr = c.toLowerCase()
+				}
+			} else if (state === 'attrName' || state === 'afterAttrName') {
+				if (c === '=') state = 'beforeValue'
+				else if (c === '/') state = 'beforeAttr'
+				else if (SPACE.test(c)) state = 'afterAttrName'
+				else if (state === 'attrName') attr += c.toLowerCase()
+				else {
+					state = 'attrName'
+					attr = c.toLowerCase()
+				}
+			} else if (state === 'beforeValue') {
+				if (c === '"' || c === "'") {
+					state = c === '"' ? 'dq' : 'sq'
+					valueAt = out.length + 1
+					filled = false
+				} else if (!SPACE.test(c)) {
+					state = 'uq'
+					valueAt = out.length
+					filled = false
+				}
+			}
+			out += c
+			i++
+		}
+		if (/^(dq|sq|uq)$/.test(state)) endValue()
+		return out
 	}
 
 	/**
@@ -563,11 +724,13 @@
 		foraging[id] = fetchWithTimeout(url, setting(own, 'timeout'))
 			.then(function (response) {
 				if (!response.ok) {
-					throw new Error('không tha được component ' + name + ' (' + response.status + ')')
+					const error = fail('RC_HTTP', 'không tha được component ' + name + ' (' + response.status + ')')
+					error.status = response.status
+					throw error
 				}
 				// server chuyển hướng ra ngoài thư mục component thì cũng chặn
 				if (response.url && response.url.indexOf(root) !== 0) {
-					throw new Error('component "' + name + '" bị chuyển hướng tới ' + response.url + ', đã chặn')
+					throw fail('RC_OUT_OF_PATH', 'component "' + name + '" bị chuyển hướng tới ' + response.url + ', đã chặn')
 				}
 				return response.text()
 			})
@@ -606,7 +769,7 @@
 			.then(function (html) {
 				const node = resolveNode(target)
 				if (!node) {
-					throw new Error('không tìm thấy node ' + target + ' cho component ' + name)
+					throw fail('RC_NO_TARGET', 'không tìm thấy node ' + target + ' cho component ' + name)
 				}
 				if (replace) node.replaceChildren()
 				const content = Array.isArray(data)
@@ -616,7 +779,11 @@
 							})
 							.join('')
 					: wash(html, data, escape)
-				node.insertAdjacentHTML(mode, content)
+				// dựng HTML trong <template> để đánh dấu tin cậy từng phần tử trước khi chèn
+				const box = document.createElement('template')
+				box.innerHTML = content
+				trust(box.content)
+				insertAt(node, mode, box.content)
 				befriend(node)
 				log('drop:', name, '->', target)
 				return node
@@ -842,6 +1009,69 @@
 	}
 
 	/**
+	 * Trick có dùng được không (hàm, hoặc object có enforce).
+	 * @param {*} t
+	 * @returns {boolean}
+	 */
+	function usable(t) {
+		return typeof t === 'function' || (!!t && typeof t === 'object' && typeof t.enforce === 'function')
+	}
+
+	/**
+	 * Danh sách tên các Trick đang dùng được (RC.trick() và biến global Tricks / Spells).
+	 * Hữu ích khi cần cho AI agent biết trang có những hành động nào.
+	 * @returns {string[]} tên, xếp theo bảng chữ cái
+	 * @example RC.tricks() // ['adopt', 'feed', 'release']
+	 */
+	function tricks() {
+		const names = Object.keys(registry.tricks)
+		const books = [typeof Tricks !== 'undefined' ? Tricks : null, typeof Spells !== 'undefined' ? Spells : null]
+		books.forEach(function (book) {
+			if (book && typeof book === 'object') {
+				Object.keys(book).forEach(function (key) {
+					if (names.indexOf(key) < 0) names.push(key)
+				})
+			}
+		})
+		return names
+			.filter(function (name) {
+				return usable(findTrick(name))
+			})
+			.sort()
+	}
+
+	/**
+	 * Gọi thẳng 1 Trick bằng code, không cần sự kiện DOM. Dùng khi bọc Trick thành
+	 * tool cho AI agent, hoặc gọi lại 1 hành động từ code khác.
+	 * Instinct cùng tên chạy trước. Lỗi vẫn được cô lập và báo về onError, đồng thời
+	 * Promise trả về bị reject để nơi gọi biết.
+	 * Trick nhận (detail, event) với event là CustomEvent 'rc:perform' (không có target).
+	 * @param {string} name - tên Trick
+	 * @param {Object} [detail] - dữ liệu cho Trick, giống detail khi bấm
+	 * @returns {Promise<*>} kết quả Trick trả về; reject với code RC_NO_TRICK nếu chưa có Trick
+	 * @example await RC.perform('feed', { raccoon: 'raccoon-1' })
+	 */
+	function perform(name, detail) {
+		const trickFn = findTrick(name)
+		const instinctFn = findInstinct(name)
+		if (!usable(trickFn) && typeof instinctFn !== 'function') {
+			const error = fail('RC_NO_TRICK', 'chưa có Trick "' + name + '"')
+			report(error, { type: 'trick', name: name })
+			return Promise.reject(error)
+		}
+		const data = Object.assign({}, detail)
+		const event = new CustomEvent('rc:perform', { detail: data })
+		if (typeof instinctFn === 'function') guard(instinctFn, { type: 'instinct', name: name, event: event })
+		if (!usable(trickFn)) return Promise.resolve(undefined)
+		return new Promise(function (resolve) {
+			resolve(typeof trickFn === 'function' ? trickFn(data, event) : trickFn.enforce(data, event))
+		}).catch(function (error) {
+			report(error, { type: 'trick', name: name, detail: data, event: event })
+			throw error
+		})
+	}
+
+	/**
 	 * Tìm Trick theo tên: ưu tiên bản dạy qua RC.trick(), sau đó tới biến
 	 * global Tricks, cuối cùng là Spells (tên cũ).
 	 * @param {string} name
@@ -893,19 +1123,33 @@
 	 * tìm node đầu tiên có 1 trong các thuộc tính cần tìm.
 	 * @param {Element} node - node bắt đầu leo
 	 * @param {string|string[]} attr - tên thuộc tính, hoặc danh sách tên dò theo thứ tự
+	 * @param {boolean} [onlyTrusted] - true = bỏ qua phần tử chưa được tin cậy
 	 * @returns {?{node: Element, value: string}} node tìm được và giá trị thuộc tính
 	 */
-	function climbTo(node, attr) {
+	function climbTo(node, attr, onlyTrusted) {
 		const names = toList(attr)
 		let n = node
 		while (n && n.nodeType === 1 && n !== document.documentElement) {
-			for (let i = 0; i < names.length; i++) {
-				const value = n.getAttribute(names[i])
-				if (value) return { node: n, value: value }
+			if (!onlyTrusted || isTrusted(n)) {
+				for (let i = 0; i < names.length; i++) {
+					const value = n.getAttribute(names[i])
+					if (value) return { node: n, value: value }
+				}
 			}
 			n = parentOf(n)
 		}
 		return null
+	}
+
+	/**
+	 * Như climb, nhưng chỉ đọc từ phần tử đã được tin cậy.
+	 * @param {Element} node
+	 * @param {string|string[]} attr
+	 * @returns {?string}
+	 */
+	function climbSafe(node, attr) {
+		const hit = climbTo(node, attr, true)
+		return hit ? hit.value : null
 	}
 
 	/**
@@ -941,7 +1185,8 @@
 	function gatherData(node, into) {
 		let n = node
 		while (n && n.nodeType === 1 && n !== document.documentElement) {
-			const set = n.dataset || {}
+			// chỉ gom data-* của phần tử đáng tin, để HTML lạ không chen được dữ liệu vào detail
+			const set = isTrusted(n) ? n.dataset || {} : {}
 			Object.keys(set).forEach(function (key) {
 				if (/^rc[A-Z]/.test(key)) return
 				if (!has(into, key)) into[key] = set[key]
@@ -965,7 +1210,7 @@
 			})
 			.join(',')
 		root.querySelectorAll(selector).forEach(function (el) {
-			if (el.tabIndex >= 0 || el.hasAttribute('tabindex') || el.isContentEditable) return
+			if (!isTrusted(el) || el.tabIndex >= 0 || el.hasAttribute('tabindex') || el.isContentEditable) return
 			el.setAttribute('tabindex', '0')
 			if (!el.hasAttribute('role')) el.setAttribute('role', 'button')
 		})
@@ -974,6 +1219,98 @@
 	/** Xử lý toàn trang (gọi khi trang đã sẵn sàng). */
 	function befriendPage() {
 		befriend(document.body)
+	}
+
+	/* ---------------------------------------------------------------------
+	 * Tin cậy: chỉ phần tử đáng tin mới kích hoạt được Trick
+	 * ------------------------------------------------------------------- */
+
+	/** Phần tử đáng tin: có trong HTML gốc của trang, do RC.drop / swap tạo ra, hoặc được RC.trust(). */
+	const trusted = new WeakSet()
+	/** Phần tử chưa tin cậy đã được báo (mỗi phần tử chỉ báo 1 lần). */
+	const warned = new WeakSet()
+	/** HTML gốc của trang đã được tin cậy chưa (chỉ làm 1 lần). */
+	let pageTrusted = false
+
+	/**
+	 * Phần tử có đáng tin không.
+	 * @param {Element} el
+	 * @returns {boolean}
+	 */
+	function isTrusted(el) {
+		return trusted.has(el)
+	}
+
+	/**
+	 * Đánh dấu tin cậy 1 phần tử (hoặc fragment, shadow root) cùng mọi phần tử bên trong,
+	 * kể cả Shadow DOM mở. Chỉ phần tử đáng tin mới kích hoạt được Trick và góp data-*
+	 * vào detail, nên HTML lạ chèn vào trang (bình luận, nội dung AI sinh ra, widget...)
+	 * không gọi được Trick của bạn.
+	 * Phần tử có sẵn trong HTML gốc của trang và phần tử do RC.drop / RC.swap tạo ra được
+	 * tin cậy tự động. Phần tử do code của bạn tự tạo (innerHTML, createElement,
+	 * cloneNode, Shadow DOM của web component...) cần gọi RC.trust().
+	 * Chỉ gọi RC.trust() cho HTML do chính bạn viết, không gọi cho nội dung người dùng.
+	 * @param {Element|DocumentFragment|ShadowRoot|string} node - node, hoặc id của node
+	 * @returns {*} chính node
+	 * @example RC.trust(toolbar)                 // toolbar do code của bạn tạo
+	 * @example RC.trust(this.shadowRoot)         // trong web component
+	 */
+	function trust(node) {
+		const root = typeof node === 'string' ? document.getElementById(node) : node
+		if (!root || typeof root.querySelectorAll !== 'function') return root
+		const mark = function (el) {
+			trusted.add(el)
+			if (el.shadowRoot) trust(el.shadowRoot)
+		}
+		if (root.nodeType === 1) mark(root)
+		root.querySelectorAll('*').forEach(mark)
+		befriend(root)
+		return root
+	}
+
+	/**
+	 * Tin cậy HTML gốc của trang, đúng 1 lần lúc trang vừa dựng xong. Phần tử chèn vào
+	 * sau đó (trừ qua RC.drop / RC.swap / RC.trust) không được tin cậy, kể cả khi
+	 * gọi lại RC.wake().
+	 */
+	function trustPage() {
+		if (!pageTrusted) {
+			pageTrusted = true
+			trust(document.documentElement)
+		}
+		befriendPage()
+	}
+
+	/**
+	 * Báo (1 lần cho mỗi phần tử) rằng Trick trên phần tử chưa tin cậy đã bị bỏ qua.
+	 * @param {Element} node
+	 * @param {string} name - tên Trick
+	 */
+	function untrusted(node, name) {
+		if (warned.has(node)) return
+		warned.add(node)
+		report(
+			fail(
+				'RC_UNTRUSTED',
+				'bỏ qua Trick "' + name + '": phần tử không có trong HTML gốc, không do RC.drop tạo ra và chưa được RC.trust()'
+			),
+			{ type: 'trick', name: name, target: node }
+		)
+	}
+
+	/**
+	 * Chèn fragment vào node theo vị trí giống insertAdjacentHTML.
+	 * @param {Element} node
+	 * @param {InsertPosition} mode
+	 * @param {DocumentFragment} fragment
+	 */
+	function insertAt(node, mode, fragment) {
+		const where = String(mode).toLowerCase()
+		if (where === 'beforeend') node.appendChild(fragment)
+		else if (where === 'afterbegin') node.insertBefore(fragment, node.firstChild)
+		else if (where === 'beforebegin') node.parentNode.insertBefore(fragment, node)
+		else if (where === 'afterend') node.parentNode.insertBefore(fragment, node.nextSibling)
+		else throw fail('RC_BAD_MODE', 'vị trí chèn "' + mode + '" không hợp lệ')
 	}
 
 	/**
@@ -992,7 +1329,7 @@
 		const own = toList(config.trickAttribute).some(function (attr) {
 			return node.getAttribute(attr)
 		})
-		if (!own) return
+		if (!own || !isTrusted(node)) return
 		e.preventDefault()
 		paw(e)
 	}
@@ -1014,7 +1351,10 @@
 	function paw(e) {
 		if (e.type !== 'click' && typeof e.button === 'number' && e.button !== 0) return
 		const node = startNode(e)
-		const hit = climbTo(node, config.trickAttribute)
+		// phần tử chưa tin cậy (HTML lạ) không gọi được Trick; leo tiếp tới phần tử đáng tin
+		const seen = climbTo(node, config.trickAttribute)
+		if (seen && !isTrusted(seen.node)) untrusted(seen.node, seen.value)
+		const hit = seen && !isTrusted(seen.node) ? climbTo(node, config.trickAttribute, true) : seen
 		if (!hit) return
 
 		const name = hit.value
@@ -1024,14 +1364,14 @@
 		let detail = {}
 		if (trickFn && typeof trickFn === 'object' && trickFn.details) {
 			Object.keys(trickFn.details).forEach(function (attr) {
-				const value = climb(node, attr)
+				const value = climbSafe(node, attr)
 				if (value !== null) detail[attr] = value
 			})
 		} else {
-			const about = climb(node, config.aboutAttribute)
+			const about = climbSafe(node, config.aboutAttribute)
 			if (about !== null) detail.about = about.replace(/[\n\t]/g, '')
 			config.defaultDetails.forEach(function (attr) {
-				const value = climb(node, attr)
+				const value = climbSafe(node, attr)
 				if (value !== null) detail[attr] = value
 			})
 			gatherData(node, detail)
@@ -1069,7 +1409,7 @@
 		panel.innerText =
 			(climb(node, config.aboutAttribute) || '-') +
 			'\n-------------\n' +
-			(climb(node, config.trickAttribute) || '-') +
+			trickLabel(node) +
 			'\n' +
 			node.tagName +
 			' : ' +
@@ -1088,6 +1428,17 @@
 		panel.style.left = event.pageX + 30 + 'px'
 	}
 
+	/**
+	 * Tên Trick dưới con trỏ cho bảng Mask, kèm cảnh báo nếu phần tử chưa tin cậy.
+	 * @param {Element} node
+	 * @returns {string}
+	 */
+	function trickLabel(node) {
+		const hit = climbTo(node, config.trickAttribute)
+		if (!hit) return '-'
+		return hit.value + (isTrusted(hit.node) ? '' : ' ⚠ chưa tin cậy, Trick không chạy')
+	}
+
 	let awake = false
 	/** Các sự kiện đang gắn: { trigger, mask }. */
 	let bound = null
@@ -1104,9 +1455,9 @@
 		document.addEventListener('keydown', pawKey)
 		if (bound.mask) document.addEventListener('mousemove', mask)
 		if (document.readyState === 'loading') {
-			document.addEventListener('DOMContentLoaded', befriendPage, { once: true })
+			document.addEventListener('DOMContentLoaded', trustPage, { once: true })
 		} else {
-			befriendPage()
+			trustPage()
 		}
 		awake = true
 	}
@@ -1166,6 +1517,9 @@
 		trick: trick,
 		instinct: instinct,
 		forget: forget,
+		trust: trust,
+		tricks: tricks,
+		perform: perform,
 		legacy: legacy,
 		climb: climb,
 		paw: paw,

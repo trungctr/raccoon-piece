@@ -1,4 +1,4 @@
-// Kiểu TypeScript cho Raccoon Piece 2.2.0
+// Kiểu TypeScript cho Raccoon Piece 3.0.0
 // Dùng được cả khi nhúng bằng <script> (biến global RC) lẫn khi import qua bundler.
 
 declare const RC: RC.API
@@ -7,7 +7,7 @@ declare namespace RC {
 	/** Dữ liệu Trick nhận được: about + các data-* (camelCase) trên đường leo. */
 	type Detail = { about?: string; [key: string]: string | undefined }
 
-	/** Trick dạng hàm. */
+	/** Trick dạng hàm. Khi gọi bằng RC.perform, event là CustomEvent 'rc:perform'. */
 	type TrickFn = (detail: Detail, event: Event) => unknown
 
 	/** Trick dạng object: chỉ dò đúng các thuộc tính khai báo trong details. */
@@ -19,9 +19,31 @@ declare namespace RC {
 	type Trick = TrickFn | TrickSpec
 	type Instinct = () => unknown
 
+	/** Mã lỗi cố định của thư viện (error.code). */
+	type ErrorCode =
+		| 'RC_NAME_BLOCKED'
+		| 'RC_NOT_ALLOWED'
+		| 'RC_OUT_OF_DOMAIN'
+		| 'RC_OUT_OF_PATH'
+		| 'RC_HTTP'
+		| 'RC_TIMEOUT'
+		| 'RC_NO_TARGET'
+		| 'RC_BAD_MODE'
+		| 'RC_UNSAFE_URL'
+		| 'RC_UNSAFE_TEMPLATE'
+		| 'RC_UNTRUSTED'
+		| 'RC_NO_TRICK'
+
+	/** Lỗi do thư viện tạo ra. */
+	interface RCError extends Error {
+		code: ErrorCode
+		/** Mã HTTP, khi code là RC_HTTP. */
+		status?: number
+	}
+
 	/** Thông tin đi kèm mỗi lỗi gửi về onError. */
 	interface ErrorInfo {
-		type: 'trick' | 'instinct' | 'den'
+		type: 'trick' | 'instinct' | 'den' | 'wash'
 		name: string
 		target?: string | Element
 		/** Tên den (khi lỗi xảy ra trong 1 den tạo bằng RC.den). */
@@ -92,6 +114,7 @@ declare namespace RC {
 
 		// Den
 		forage(name: string): Promise<string>
+		/** Đổ dữ liệu vào template; chặn URL nguy hiểm, ném RC_UNSAFE_TEMPLATE khi {{khoá}} ở chỗ không an toàn. */
 		wash(template: string, data?: Data, escape?: boolean): string
 		drop(name: string, target: Target, data?: Data | Data[], mode?: InsertPosition): Promise<Element>
 		swap(name: string, target: Target, data?: Data | Data[], mode?: InsertPosition): Promise<Element>
@@ -108,6 +131,13 @@ declare namespace RC {
 		instinct(name: string, instinct: Instinct): () => void
 		instinct(instincts: Record<string, Instinct>): () => void
 		forget(name: string): void
+		/** Tin cậy HTML do code của bạn tự chèn: chỉ phần tử đáng tin mới gọi được Trick. */
+		trust<T extends Element | DocumentFragment>(node: T): T
+		trust(id: string): Element | null
+		/** Tên các Trick đang dùng được. */
+		tricks(): string[]
+		/** Gọi thẳng 1 Trick bằng code; reject (kèm onError) khi Trick lỗi hoặc chưa có (RC_NO_TRICK). */
+		perform(name: string, detail?: Record<string, unknown>): Promise<unknown>
 		/** Chế độ tương thích 1.x: hàm global cũ và thuộc tính comptTarget / comptAbout. */
 		legacy(): API
 		climb(node: Element, attr: string | string[]): string | null

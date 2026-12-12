@@ -47,10 +47,10 @@ Raccoon Piece là **thư viện**, không phải framework. Nó làm vài việc
 **Nhúng thẳng từ GitHub Pages (dễ nhất):** chọn phiên bản ở trang **[Phiên bản](https://trungctr.github.io/raccoon-piece/#releases)**, bấm *Chép thẻ nhúng* rồi dán vào trang.
 
 <!-- embed:start -->
-Bản mới nhất v2.2.0:
+Bản mới nhất v3.0.0:
 
 ```html
-<script src="https://trungctr.github.io/raccoon-piece/releases/2.2.0/raccoon-piece.js" integrity="sha384-iGxptJWa7YEoDPBWrQ6eZvdn/YGWZPpg+/z3jmoNczSK2UC8Zmo75n2heS9eo8Wx" crossorigin="anonymous"></script>
+<script src="https://trungctr.github.io/raccoon-piece/releases/3.0.0/raccoon-piece.js" integrity="sha384-Z6SchIgOrfBmGhXEGFJuJCoZt5rg+UemFcZi41/GrqDqw5I/p5JXB5cYZ3TFYAPg" crossorigin="anonymous"></script>
 ```
 <!-- embed:end -->
 
@@ -69,7 +69,7 @@ Danh sách phiên bản kèm mã `sha384` cũng có dạng JSON tại [`releases
 **Dùng với bundler** (Vite, webpack...): cài từ GitHub theo phiên bản rồi import. Gói có sẵn kiểu TypeScript.
 
 ```bash
-npm install github:trungctr/raccoon-piece#v2.2.0
+npm install github:trungctr/raccoon-piece#v3.0.0
 ```
 
 ```js
@@ -128,6 +128,17 @@ Vậy là đủ để dùng. Các phần dưới đây chỉ cần đọc khi b�
 - `{{user.name}}`: lấy dữ liệu lồng nhau `data.user.name`
 - giá trị `null` / `undefined` thành chuỗi rỗng; khoá không có trong dữ liệu được giữ nguyên
 - muốn lặp: truyền mảng vào `drop`; muốn ẩn hiện theo điều kiện: chuẩn bị sẵn dữ liệu (ví dụ `hidden: ok ? '' : 'hidden'`)
+
+Từ bản **3.0.0**, `wash` biết mỗi `{{khoá}}` đang nằm ở đâu trong HTML và luôn chặn những chỗ mà chỉ mã hoá HTML là chưa đủ:
+
+| Vị trí | Kết quả |
+|---|---|
+| Thuộc tính URL (`href`, `src`, `action`, `formaction`...) | Chỉ nhận đường dẫn tương đối, `http(s):`, `mailto:`, `tel:`, `sms:`, `data:image/`. URL khác (`javascript:`...) thành `#rc-blocked` và báo về `onError` (`RC_UNSAFE_URL`) |
+| Thuộc tính `on*` (`onclick="go('{{id}}')"`) | Báo lỗi `RC_UNSAFE_TEMPLATE`: hãy dùng Trick |
+| Giá trị không có dấu nháy (`title={{x}}`) | Báo lỗi `RC_UNSAFE_TEMPLATE`: hãy viết `title="{{x}}"` |
+| Trong thẻ nhưng ngoài giá trị (`<div {{x}}>`) | Báo lỗi `RC_UNSAFE_TEMPLATE` |
+
+Kiểm tra URL áp dụng cho cả `{{{khoá}}}`. Các lỗi `RC_UNSAFE_TEMPLATE` chỉ áp dụng cho `{{khoá}}` được mã hoá, vì `{{{khoá}}}` là dữ liệu bạn đã tin tưởng.
 
 ## Nhiều den: trang lớn, nhiều khu vực
 
@@ -270,6 +281,35 @@ Thuộc tính không tìm thấy thì **không có** trong `detail` (`undefined`
 
 Mỗi tên chỉ có một Trick; đăng ký trùng tên thì bản mới thay bản cũ và có cảnh báo trong console. Paw cũng hoạt động với node nằm trong Shadow DOM (`mode: 'open'`), và không chặn sự kiện: các listener khác vẫn nhận được như bình thường.
 
+### Tin cậy: HTML lạ không gọi được Trick
+
+Từ bản **3.0.0**, Paw chỉ nghe phần tử **đáng tin**, và thư viện tự nhớ phần tử nào đáng tin. Bạn không phải đánh dấu chỗ nào không đáng tin, nên không sợ quên:
+
+| Nguồn | Đáng tin? |
+|---|---|
+| HTML gốc của trang (có sẵn khi trang dựng xong) | Có, tự động |
+| HTML do `RC.drop` / `RC.swap` / `den.drop` tạo ra từ component | Có, tự động |
+| HTML do code của bạn tự chèn (`innerHTML`, `createElement`, `cloneNode`, Shadow DOM của web component...) | Chỉ khi gọi `RC.trust(node)` |
+| Mọi thứ khác: bình luận, nội dung AI sinh ra, widget, tiện ích trình duyệt... | **Không** |
+
+Phần tử không đáng tin có `data-rc-trick` sẽ bị bỏ qua và báo 1 lần về `onError` (`RC_UNTRUSTED`). `data-*` của phần tử không đáng tin cũng không được gom vào `detail`. Bấm vào HTML lạ nằm bên trong một vùng đáng tin thì Trick của vùng đáng tin vẫn chạy như bình thường.
+
+```js
+// HTML do chính bạn viết rồi chèn bằng innerHTML: tin cậy nó
+toolbar.innerHTML = '<button data-rc-trick="save">Lưu</button>'
+RC.trust(toolbar)
+
+// web component: tin cậy Shadow DOM của mình
+this.attachShadow({ mode: 'open' }).innerHTML = '<button data-rc-trick="close">×</button>'
+RC.trust(this.shadowRoot)
+```
+
+Chỉ gọi `RC.trust()` cho HTML do chính bạn viết, đừng gọi cho nội dung người dùng.
+
+Còn một chỗ thư viện không tự phân biệt được: **HTML gốc của trang**. Nếu server chèn sẵn nội dung người dùng (bình luận...) vào trang, hãy bỏ các thuộc tính `data-rc-*` khỏi nội dung đó ngay ở server. Ví dụ với DOMPurify: `DOMPurify.sanitize(html, { ALLOW_DATA_ATTR: false })`. Ngoài ra, hãy nạp `raccoon-piece.js` bằng thẻ `<script>` thường (không `async`), để thư viện ghi nhận trang trước khi code khác kịp chèn nội dung lạ.
+
+### Trick global
+
 Ngoài `RC.trick()` / `RC.instinct()`, bạn cũng có thể khai báo object global `Tricks` / `Instincts`:
 
 ```js
@@ -282,6 +322,9 @@ const Instincts = { feed: () => {} }
 | `RC.trick(name, fn)` | Dạy 1 Trick, hoặc truyền object `{ tên: trick }`. Trả về `off()` |
 | `RC.instinct(name, fn)` | Gắn 1 Instinct, hoặc truyền object `{ tên: hàm }`. Trả về `off()` |
 | `RC.forget(name)` | Gỡ cả Trick và Instinct của 1 tên |
+| `RC.trust(node)` | Tin cậy HTML do code của bạn tự chèn (node, fragment, shadow root hoặc id) |
+| `RC.perform(name, detail?)` | Gọi thẳng 1 Trick bằng code, trả về `Promise` kết quả |
+| `RC.tricks()` | Danh sách tên các Trick đang có |
 | `RC.legacy()` | Chế độ tương thích 1.x: hàm global cũ và thuộc tính `comptTarget` / `comptAbout` |
 | `RC.climb(node, attr)` | Leo cây DOM lấy giá trị thuộc tính (`attr` là tên hoặc mảng tên), `null` nếu không có |
 | `RC.wake()` / `RC.sleep()` | Gắn / gỡ Paw và Mask khỏi `document` |
@@ -289,7 +332,7 @@ const Instincts = { feed: () => {} }
 
 ### Mask
 
-Công cụ gỡ lỗi, mặc định tắt. Đặt 1 node có id `rc-mask` (và CSS `position: absolute`) vào trang rồi bật bằng `RC.configure({ mask: true })`. Khi rê chuột, bảng hiện `data-rc-about`, tên Trick, thẻ, vị trí, kích thước của node dưới con trỏ.
+Công cụ gỡ lỗi, mặc định tắt. Đặt 1 node có id `rc-mask` (và CSS `position: absolute`) vào trang rồi bật bằng `RC.configure({ mask: true })`. Khi rê chuột, bảng hiện `data-rc-about`, tên Trick, thẻ, vị trí, kích thước của node dưới con trỏ. Trick trên phần tử không đáng tin được ghi chú "chưa tin cậy".
 
 ## Cô lập lỗi
 
@@ -307,6 +350,41 @@ RC.configure({
 })
 ```
 
+Từ bản **3.0.0**, lỗi của thư viện có mã cố định `error.code`, để code xử lý theo mã thay vì đọc câu chữ:
+
+| Mã | Khi nào |
+|---|---|
+| `RC_NAME_BLOCKED` | Tên component không hợp lệ (`../`, `?`, `#`...) |
+| `RC_NOT_ALLOWED` | Component không có trong `allow` |
+| `RC_OUT_OF_DOMAIN` / `RC_OUT_OF_PATH` | Component trỏ ra ngoài domain / thư mục được phép (kể cả do server chuyển hướng) |
+| `RC_HTTP` | Server trả lỗi khi tải component, kèm `error.status` |
+| `RC_TIMEOUT` | Tải component quá `timeout` |
+| `RC_NO_TARGET` | Không tìm thấy node đích |
+| `RC_BAD_MODE` | Vị trí chèn không hợp lệ |
+| `RC_UNSAFE_URL` / `RC_UNSAFE_TEMPLATE` | `{{khoá}}` ở chỗ không an toàn (xem mục Den) |
+| `RC_UNTRUSTED` | Bỏ qua Trick trên phần tử không đáng tin |
+| `RC_NO_TRICK` | `RC.perform` gọi Trick chưa có |
+
+## Dùng với AI agent
+
+Raccoon Piece nhỏ, nên một AI agent đọc vài trăm dòng là dùng được. Thư viện cũng đã chặn sẵn những đầu vào không đáng tin mà agent hay tạo ra:
+
+- **Agent chọn component và dữ liệu:** tên component bị khoá trong thư mục và `allow`, `{{khoá}}` tự mã hoá HTML và chặn URL nguy hiểm.
+- **Agent sinh ra HTML:** HTML đó không gọi được Trick, trừ khi bạn `RC.trust()` nó.
+- **Bọc Trick thành tool cho agent:** `RC.tricks()` liệt kê các hành động, `RC.perform()` gọi chúng mà không cần sự kiện DOM. Lỗi trả về có `error.code` cố định.
+
+```js
+// mỗi Trick thành 1 tool mà agent gọi được
+const tools = RC.tricks().map((name) => ({
+  name,
+  run: (args) => RC.perform(name, args) // Promise: kết quả, hoặc reject kèm error.code
+}))
+
+await RC.perform('feed', { raccoon: 'raccoon-1' })
+```
+
+Tài liệu API ngắn bằng tiếng Anh cho AI nằm ở [`llms.txt`](llms.txt) (cũng có trên trang: `https://trungctr.github.io/raccoon-piece/llms.txt`).
+
 ## Cấu hình
 
 Mọi tuỳ chọn đều có giá trị mặc định hợp lý, chỉ đổi khi cần:
@@ -321,7 +399,7 @@ RC.configure({ componentPath: 'views/', mask: true })
 | `allow` | `null` | Danh sách component / thư mục con được phép, ví dụ `['user-card', 'admin/']`. `null` = mọi component trong `componentPath` |
 | `cache` | `'memory'` | Nơi cất component: `'memory'` (bộ nhớ của trang), `'local'` (`localStorage`, dùng lại giữa các lần mở trang) hoặc `false` |
 | `escape` | `true` | Mã hoá ký tự HTML trong `{{khoá}}`. `{{{khoá}}}` luôn chèn nguyên HTML |
-| `onError` | in ra `console.error` | Hàm `(error, info)` nhận mọi lỗi. `info.type` là `'trick'`, `'instinct'` hoặc `'den'` |
+| `onError` | in ra `console.error` | Hàm `(error, info)` nhận mọi lỗi. `info.type` là `'trick'`, `'instinct'`, `'den'` hoặc `'wash'`; `error.code` là mã lỗi |
 | `trigger` | `'click'` | Sự kiện kích hoạt Paw (`'mousedown'`, `'pointerdown'`...). Với mousedown / pointerdown chỉ nhận chuột trái |
 | `mask` | `false` | Bật / tắt Mask |
 | `domain` | `null` | Domain chứa component. `null` = dùng biến global `defaultDomain` nếu có, không thì trang hiện tại. Component trỏ ra ngoài domain này bị chặn |
@@ -339,7 +417,7 @@ RC.configure({ componentPath: 'views/', mask: true })
 ## Lưu ý
 
 - **Cache:** mặc định component chỉ được giữ trong bộ nhớ của trang, mở trang mới thì tải lại (trình duyệt vẫn tự cache theo HTTP), nên sửa component là người dùng thấy ngay. Nếu muốn cất lâu dài, đặt `cache: 'local'` và nhớ đổi `cacheVersion` mỗi lần sửa component. Key cache chứa tên den và URL đầy đủ, nên các den và các dự án khác nhau trên cùng domain không đè cache nhau.
-- **Bảo mật:** `{{khoá}}` luôn được mã hoá HTML. Chỉ dùng `{{{khoá}}}` (hoặc `escape: false`) với dữ liệu bạn tin tưởng, vì HTML lạ chèn vào trang có thể mang `data-rc-trick` để gọi Trick của bạn. Component chỉ được tải từ đúng domain và thư mục được phép; tên component lạ (`../`, `?`, `#`...) bị chặn. Nếu tên component lấy từ dữ liệu người dùng, hãy khai báo `allow`.
+- **Bảo mật:** `{{khoá}}` luôn được mã hoá HTML. Chỉ dùng `{{{khoá}}}` (hoặc `escape: false`) với dữ liệu bạn tin tưởng. Chỉ phần tử đáng tin mới gọi được Trick (xem mục Tin cậy), nên HTML lạ chèn vào trang không gọi được Trick của bạn. Component chỉ được tải từ đúng domain và thư mục được phép; tên component lạ (`../`, `?`, `#`...) bị chặn. Nếu tên component lấy từ dữ liệu người dùng, hãy khai báo `allow`.
 - **Bàn phím:** Trick đặt trên `<button>`, `<a>` dùng được bằng bàn phím sẵn. Trick đặt trên `<div>`, `<span>`... được thư viện tự thêm `tabindex="0"`, `role="button"` khi nạp trang và sau mỗi lần `drop` / `swap`. Nếu bạn tự chèn HTML bằng cách khác, hãy tự thêm hai thuộc tính này.
 - **Script trong component:** `<script>` nằm trong file component không được chạy (giới hạn của `insertAdjacentHTML`). Hãy viết logic thành Trick.
 - **`file://`:** trình duyệt chặn `fetch` khi mở file trực tiếp, hãy chạy qua web server.
@@ -376,6 +454,20 @@ Bản 2.2 ưu tiên an toàn: component chỉ được tải từ bên trong `co
 | Tên không phải chuỗi (số, `null`) | Truyền chuỗi |
 
 Nếu cần cách nạp component thoải mái như trước, hãy tiếp tục dùng link nhúng của bản 2.1.0. Link theo phiên bản không bao giờ thay đổi.
+
+## Nâng cấp từ 2.x lên 3.0
+
+Bản 3.0 thêm hai lớp an ninh không tắt được. Trang chỉ dùng HTML gốc và `RC.drop` / `RC.swap` không phải sửa gì. Chỉ cần đổi nếu bạn đang:
+
+| Đang dùng | Cách sửa |
+|---|---|
+| Tự chèn HTML có `data-rc-trick` bằng `innerHTML`, `createElement`, `cloneNode`, `<template>`... | Gọi `RC.trust(node)` sau khi chèn, hoặc chuyển HTML đó thành component và dùng `RC.drop` |
+| Web component có Trick trong Shadow DOM | Gọi `RC.trust(this.shadowRoot)` sau khi dựng |
+| Nạp thư viện bằng `async` / sau khi trang đã chèn nội dung động | Nạp bằng `<script>` thường, hoặc `RC.trust()` phần HTML của bạn |
+| `{{khoá}}` trong `onclick`..., trong giá trị không nháy, hoặc trong thẻ | Dùng Trick; viết `attr="{{khoá}}"` |
+| `href="{{url}}"` với `javascript:`... | Dùng Trick thay cho link `javascript:` |
+
+Nếu cần cách dùng thoải mái như trước, hãy tiếp tục dùng link nhúng của bản 2.2.0. Link theo phiên bản không bao giờ thay đổi.
 
 ## Tên cũ
 
@@ -429,6 +521,7 @@ Trang Phiên bản tự cập nhật theo `versions.json`, không cần sửa HT
 ```
 raccoon-piece.js          thư viện
 raccoon-piece.d.ts        kiểu TypeScript
+llms.txt                  tài liệu API ngắn bằng tiếng Anh cho AI
 index.html                trang demo
 demo/                     Trick, giao diện và component của demo (den/ và chat/ là 2 hang)
 tests/                    bộ test (test.html, test.js, run.js)
