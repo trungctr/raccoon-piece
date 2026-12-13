@@ -49,6 +49,7 @@ RC.ready()                 // Promise: language files loaded (drop / swap / tran
 - Lookup: current language, then defaultLang, then the note (reported as RC_NO_TRANSLATION). Current language: config.lang, then ?lang=, then the saved choice, then defaultLang. defaultLang null = i18n off, notes shown silently.
 - Components are translated by wash when dropped. Translations are always plain text (HTML-escaped, no {{{ }}}), URL attributes get the URL check.
 - User content is never translated: data in {{key}}, HTML inserted later (untrusted), HTML created by RC.drop, input values, textarea content, contenteditable, <code>, <pre>, <script>, <style>, and translate="no" are skipped by RC.translate. translate only touches text attributes (title, alt, placeholder, aria-*, label, data-rc-about, value of buttons) and URL attributes (checked), never on* or style.
+- Dropped components never show raw _() (translated before insertion). Page HTML is painted before JS runs, so markers can flash; the library does not handle this. Recipe: CSS `.rc-cloak{visibility:hidden}` in <head> (plus a <noscript> override), put class="rc-cloak" on the region, then `RC.translate(id).finally(() => el.classList.remove('rc-cloak'))`. Cloak only regions with markers.
 - Language codes must match /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i and files stay inside langPath (RC_BAD_LANG).
 - Tool: `node tools/lang.js --lang lang/ [paths] [--strict]` lists missing, unused, duplicate ids and bad lines.
 

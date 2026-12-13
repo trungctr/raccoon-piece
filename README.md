@@ -281,7 +281,35 @@ RC.lang('en')                          // lưu lựa chọn rồi tải lại tr
 - `RC.translate()` chỉ dịch các thuộc tính chữ (`title`, `alt`, `placeholder`, `aria-label`..., `value` của nút) và thuộc tính URL; không bao giờ dịch `on*` hay `style`.
 - File `.lang` bị khoá trong `langPath`, mã ngôn ngữ lạ (`?lang=../x`) bị chặn (`RC_BAD_LANG`).
 
-**Đổi ngôn ngữ** bằng cách tải lại trang, để mọi chỗ hiện cùng một ngôn ngữ. Với ứng dụng một trang, `RC.lang('en', false)` chỉ lưu lựa chọn: các lần `drop` / `swap` sau dùng ngôn ngữ mới, chỗ đã dịch giữ nguyên. Trang cần SEO hoặc không muốn thấy chữ `_()` thoáng hiện lúc JS chưa chạy thì nên đặt nội dung trong component.
+**Đổi ngôn ngữ** bằng cách tải lại trang, để mọi chỗ hiện cùng một ngôn ngữ. Với ứng dụng một trang, `RC.lang('en', false)` chỉ lưu lựa chọn: các lần `drop` / `swap` sau dùng ngôn ngữ mới, chỗ đã dịch giữ nguyên.
+
+**Không để thấy chữ `_()` thoáng hiện:** component thả bằng `RC.drop` / `RC.swap` được dịch xong rồi mới đặt vào DOM, nên không bao giờ hiện `_()`. Còn HTML viết sẵn trong trang thì trình duyệt vẽ ra trước khi JS chạy, nên trong lúc chờ tải file `.lang` sẽ thấy `_(0xb12,"...")` trong tích tắc. Thư viện không can thiệp chỗ này; tự che bằng vài dòng CSS và JS thuần:
+
+```html
+<head>
+	<style>
+		.rc-cloak { visibility: hidden; }
+	</style>
+	<!-- JS bị tắt thì vẫn hiện nội dung -->
+	<noscript><style>.rc-cloak { visibility: visible; }</style></noscript>
+</head>
+
+<section id="intro" class="rc-cloak">
+	<h2>_(0xb20,"Giới thiệu")</h2>
+</section>
+
+<script>
+	RC.translate('intro').finally(function () {
+		document.getElementById('intro').classList.remove('rc-cloak') // dịch xong (hay lỗi) đều hiện lại
+	})
+</script>
+```
+
+- Dùng `visibility: hidden` thay vì `display: none` để trang giữ nguyên bố cục, không bị nhảy khi hiện ra.
+- Chỉ che những vùng có `_()`, không che cả trang: nếu JS lỗi thì vùng che sẽ ẩn mãi.
+- File `.lang` lỗi thì `RC.translate()` vẫn xong (hiện chữ ghi chú), nên `finally` luôn gỡ được lớp che.
+- Muốn đỡ phải chờ thì tải trước file `.lang`: `<link rel="preload" href="lang/en.lang" as="fetch" crossorigin>`.
+- Trang cần SEO thì nên đặt nội dung trong component, hoặc để server dịch sẵn.
 
 **Kiểm tra bản dịch:** `tools/lang.js` quét `.html` / `.js`, so với từng file `.lang`, rồi liệt kê mã còn thiếu bản dịch, mã thừa, mã trùng, dòng sai và mã dùng với ghi chú khác nhau (dễ là đặt trùng mã):
 
