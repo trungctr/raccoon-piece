@@ -2,6 +2,8 @@
  * Demo của Raccoon Piece.
  * Mọi nút trên trang chỉ khai báo data-rc-trick trong HTML,
  * phần xử lý nằm hết ở các Trick / Instinct bên dưới.
+ * Chữ giao diện viết dạng _(mã, "ghi chú") trong HTML / component và RC._() trong JS,
+ * bản dịch nằm ở demo/lang/vi.lang và demo/lang/en.lang.
  */
 ;(function () {
 	'use strict'
@@ -9,22 +11,32 @@
 	RC.configure({
 		componentPath: 'demo/den/', // component của demo nằm trong demo/den/
 		cache: 'local', // cất component vào localStorage để thấy "hang" hoạt động
-		cacheVersion: '3', // tăng số này mỗi khi sửa file trong demo/den/
+		cacheVersion: '4', // tăng số này mỗi khi sửa file trong demo/den/
 		langPath: 'demo/lang/', // bản dịch: demo/lang/vi.lang, demo/lang/en.lang
 		defaultLang: 'vi'
 	})
 
+	// thẻ <html> mang đúng ngôn ngữ đang dùng ngay từ đầu (trình đọc màn hình, CSS [data-only])
+	document.documentElement.lang = RC.lang()
+
+	/*
+	 * Chữ trong JS dịch bằng RC._(), gọi lúc cần (sau RC.ready()), nên các danh sách
+	 * dưới đây là hàm trả về mảng chứ không phải mảng dựng sẵn.
+	 */
+
 	/** Danh sách gấu mèo để nhận nuôi. */
-	const RACCOONS = [
-		{ name: 'Bông', hobby: 'Rửa táo thật kỹ trước khi ăn' },
-		{ name: 'Mochi', hobby: 'Lục thùng rác lúc nửa đêm' },
-		{ name: 'Khoai', hobby: 'Leo cây ngắm trăng' },
-		{ name: 'Tiêu', hobby: 'Giấu hạt dẻ khắp nơi' },
-		{ name: 'Mít', hobby: 'Đeo mặt nạ đi dạo' },
-		{ name: 'Bơ', hobby: 'Ngủ nướng tới chiều' },
-		{ name: 'Na', hobby: 'Bắt đom đóm' },
-		{ name: 'Kem', hobby: 'Nghịch nước ở suối' }
-	]
+	function raccoons() {
+		return [
+			{ name: 'Bông', hobby: RC._(0x810, 'Rửa táo thật kỹ trước khi ăn') },
+			{ name: 'Mochi', hobby: RC._(0x811, 'Lục thùng rác lúc nửa đêm') },
+			{ name: 'Khoai', hobby: RC._(0x812, 'Leo cây ngắm trăng') },
+			{ name: 'Tiêu', hobby: RC._(0x813, 'Giấu hạt dẻ khắp nơi') },
+			{ name: 'Mít', hobby: RC._(0x814, 'Đeo mặt nạ đi dạo') },
+			{ name: 'Bơ', hobby: RC._(0x815, 'Ngủ nướng tới chiều') },
+			{ name: 'Na', hobby: RC._(0x816, 'Bắt đom đóm') },
+			{ name: 'Kem', hobby: RC._(0x817, 'Nghịch nước ở suối') }
+		]
+	}
 
 	let adopted = 0
 	let feedCount = 0
@@ -34,7 +46,8 @@
 	 * @returns {{id: string, name: string, hobby: string, food: number}}
 	 */
 	function nextRaccoon() {
-		const r = RACCOONS[adopted % RACCOONS.length]
+		const list = raccoons()
+		const r = list[adopted % list.length]
 		adopted++
 		return { id: 'raccoon-' + adopted, name: r.name, hobby: r.hobby, food: 0 }
 	}
@@ -57,7 +70,7 @@
 			'paw-log-item',
 			'paw-log',
 			{
-				time: new Date().toLocaleTimeString('vi-VN'),
+				time: new Date().toLocaleTimeString(RC.lang()),
 				trick: name,
 				detail: JSON.stringify(detail)
 			},
@@ -107,16 +120,18 @@
 	})
 
 	/** Kịch bản chém gió của bầy gấu mèo. */
-	const LINES = [
-		{ who: 'Bông', text: 'Ê Mochi, tối qua lục được gì ngon không?' },
-		{ who: 'Mochi', text: 'Nửa ổ bánh mì với một quả táo hơi dập.' },
-		{ who: 'Bông', text: 'Táo thì phải rửa thật kỹ rồi mới ăn nha.' },
-		{ who: 'Mochi', text: 'Biết rồi. Đeo mặt nạ thì cũng phải sạch sẽ chứ.' },
-		{ who: 'Khoai', text: 'Hai đứa nói nhỏ thôi, tui đang ngắm trăng.' },
-		{ who: 'Bông', text: 'Nghe nói bầy mình giờ có hang riêng để chém gió đó.' },
-		{ who: 'Mochi', text: 'Ừ, dọn hang này không đụng tới hang nuôi bên trên đâu.' },
-		{ who: 'Khoai', text: 'Vậy tối nay khỏi lo bị dọn nhầm. Ngủ thôi 💤' }
-	]
+	function lines() {
+		return [
+			{ who: 'Bông', text: RC._(0x290, 'Ê Mochi, tối qua lục được gì ngon không?') },
+			{ who: 'Mochi', text: RC._(0x291, 'Nửa ổ bánh mì với một quả táo hơi dập.') },
+			{ who: 'Bông', text: RC._(0x292, 'Táo thì phải rửa thật kỹ rồi mới ăn nha.') },
+			{ who: 'Mochi', text: RC._(0x293, 'Biết rồi. Đeo mặt nạ thì cũng phải sạch sẽ chứ.') },
+			{ who: 'Khoai', text: RC._(0x294, 'Hai đứa nói nhỏ thôi, tui đang ngắm trăng.') },
+			{ who: 'Bông', text: RC._(0x295, 'Nghe nói bầy mình giờ có hang riêng để chém gió đó.') },
+			{ who: 'Mochi', text: RC._(0x296, 'Ừ, dọn hang này không đụng tới hang nuôi bên trên đâu.') },
+			{ who: 'Khoai', text: RC._(0x297, 'Vậy tối nay khỏi lo bị dọn nhầm. Ngủ thôi 💤') }
+		]
+	}
 
 	let said = 0
 
@@ -125,7 +140,8 @@
 	 * @returns {{who: string, text: string, side: string}}
 	 */
 	function nextLine() {
-		const line = LINES[said % LINES.length]
+		const list = lines()
+		const line = list[said % list.length]
 		said++
 		return { who: line.who, text: line.text, side: line.who === 'Mochi' ? 'right' : 'left' }
 	}
@@ -206,15 +222,107 @@
 		track('poke', detail)
 	})
 
+	/* ---------------------------------------------------------- Tâm trạng */
+
+	/** Các tâm trạng: khoá (dùng trong data-mood và localStorage) -> chữ đã dịch. */
+	function moods() {
+		return {
+			calm: RC._(0x020, '😌 bình thường'),
+			hungry: RC._(0x021, '😋 đói bụng'),
+			sleepy: RC._(0x022, '😴 buồn ngủ'),
+			excited: RC._(0x023, '🤩 phấn khích'),
+			thoughtful: RC._(0x024, '🤔 trầm tư'),
+			grumpy: RC._(0x025, '😤 cáu kỉnh'),
+			cuddly: RC._(0x026, '🥰 muốn được ôm')
+		}
+	}
+
+	/** @param {string} key - khoá tâm trạng */
+	function setMood(key) {
+		const list = moods()
+		document.getElementById('mood').textContent = list[key] || list.calm
+	}
+
 	// Trick dạng object: chỉ dò đúng các thuộc tính khai báo
 	RC.trick('mood', {
 		details: { 'data-mood': '', 'data-mood-group': '' },
 		enforce: function (detail) {
-			document.getElementById('mood').textContent =
-				'Tâm trạng hôm nay: ' + detail['data-mood']
+			setMood(detail['data-mood'])
 			track('mood', detail)
 		}
 	})
+
+	/**
+	 * Lấy 1 số nguyên ngẫu nhiên từ 0 tới max (tính cả max) qua API miễn phí của random.org
+	 * (không cần key, cho phép gọi từ trình duyệt). random.org chậm hoặc hết lượt thì dùng
+	 * crypto.getRandomValues của trình duyệt.
+	 * @param {number} max
+	 * @returns {Promise<{value: number, source: string}>}
+	 */
+	function randomInt(max) {
+		const url =
+			'https://www.random.org/integers/?num=1&min=0&max=' + max + '&col=1&base=10&format=plain&rnd=new'
+		const stop = new AbortController()
+		const timer = setTimeout(function () {
+			stop.abort()
+		}, 4000)
+		return fetch(url, { signal: stop.signal })
+			.then(function (response) {
+				if (!response.ok) throw new Error('random.org trả về ' + response.status)
+				return response.text()
+			})
+			.then(function (text) {
+				const value = Number(text.trim())
+				// chỉ nhận đúng 1 số nguyên trong khoảng, còn lại coi như lỗi
+				if (!Number.isInteger(value) || value < 0 || value > max) throw new Error('random.org trả về lạ')
+				return { value: value, source: 'random.org' }
+			})
+			.catch(function () {
+				const box = new Uint32Array(1)
+				crypto.getRandomValues(box)
+				return { value: box[0] % (max + 1), source: 'crypto' }
+			})
+			.finally(function () {
+				clearTimeout(timer)
+			})
+	}
+
+	/** Key localStorage lưu tâm trạng của ngày hôm nay. */
+	const MOOD_KEY = 'rc-demo-mood'
+
+	/** @returns {string} ngày hôm nay theo giờ máy, dạng 2026-12-13 */
+	function today() {
+		const d = new Date()
+		const pad = function (n) {
+			return (n < 10 ? '0' : '') + n
+		}
+		return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
+	}
+
+	/**
+	 * Tâm trạng hôm nay: mỗi ngày bốc thăm 1 lần bằng random.org rồi nhớ trong localStorage,
+	 * những lần mở trang sau trong ngày dùng lại kết quả đó.
+	 * @returns {Promise<{day: string, mood: string, source: string}>}
+	 */
+	function dailyMood() {
+		const keys = Object.keys(moods())
+		let saved = null
+		try {
+			saved = JSON.parse(localStorage.getItem(MOOD_KEY))
+		} catch (e) {
+			saved = null
+		}
+		if (saved && saved.day === today() && keys.indexOf(saved.mood) >= 0) return Promise.resolve(saved)
+		return randomInt(keys.length - 1).then(function (pick) {
+			const mood = { day: today(), mood: keys[pick.value], source: pick.source }
+			try {
+				localStorage.setItem(MOOD_KEY, JSON.stringify(mood))
+			} catch (e) {
+				// localStorage bị chặn: hôm nay mỗi lần mở trang sẽ bốc lại
+			}
+			return mood
+		})
+	}
 
 	RC.trick('clear-log', function () {
 		document.getElementById('paw-log').replaceChildren()
@@ -226,30 +334,33 @@
 		RC.configure({ mask: !RC.config.mask })
 		document.getElementById('rc-mask').hidden = !RC.config.mask
 		document.getElementById('mask-toggle').textContent = RC.config.mask
-			? '🙈 Tắt Mask'
-			: '🎭 Bật Mask'
+			? RC._(0x406, '🙈 Tắt Mask')
+			: RC._(0x405, '🎭 Bật Mask')
 		track('toggle-mask', detail)
 	})
 
 	/* ------------------------------------------------------------- Suy tư */
 
 	/** Những điều gấu mèo hay nghĩ. */
-	const THOUGHTS = [
-		'Hang nhỏ thôi, nhưng cái gì cần là có.',
-		'Vòng lặp à? JavaScript làm tốt việc đó lâu rồi.',
-		'Mỗi mánh khoé một việc. Mánh này hỏng, mánh khác vẫn chạy.',
-		'Rửa sạch dữ liệu trước khi ăn. Cẩn thận chẳng bao giờ thừa.',
-		'Không cần build. Thả file vào trang là chạy.',
-		'Đường cũ vẫn đi được: link phiên bản cũ không bao giờ đổi.',
-		'Muốn thêm router? Cứ dùng thư viện khác, mình đứng cạnh được.',
-		'Ít luật lệ thì ít thứ phải nhớ.'
-	]
+	function thoughts() {
+		return [
+			RC._(0x510, 'Hang nhỏ thôi, nhưng cái gì cần là có.'),
+			RC._(0x511, 'Vòng lặp à? JavaScript làm tốt việc đó lâu rồi.'),
+			RC._(0x512, 'Mỗi mánh khoé một việc. Mánh này hỏng, mánh khác vẫn chạy.'),
+			RC._(0x513, 'Rửa sạch dữ liệu trước khi ăn. Cẩn thận chẳng bao giờ thừa.'),
+			RC._(0x514, 'Không cần build. Thả file vào trang là chạy.'),
+			RC._(0x515, 'Đường cũ vẫn đi được: link phiên bản cũ không bao giờ đổi.'),
+			RC._(0x516, 'Muốn thêm router? Cứ dùng thư viện khác, mình đứng cạnh được.'),
+			RC._(0x517, 'Ít luật lệ thì ít thứ phải nhớ.')
+		]
+	}
 	let thoughtIndex = 0
 
 	RC.trick('ponder', function (detail, event) {
-		thoughtIndex = (thoughtIndex + 1) % THOUGHTS.length
+		const list = thoughts()
+		thoughtIndex = (thoughtIndex + 1) % list.length
 		const bubble = document.getElementById('ponder-bubble')
-		bubble.textContent = THOUGHTS[thoughtIndex]
+		bubble.textContent = list[thoughtIndex]
 		bubble.classList.remove('pop')
 		void bubble.offsetWidth // khởi động lại animation
 		bubble.classList.add('pop')
@@ -291,7 +402,7 @@
 		track('copy-embed', { about: detail.about })
 		// trả về Promise: nếu chép lỗi, RC tự báo về onError
 		return copyText(detail.embed).then(function () {
-			button.textContent = '✓ Đã chép'
+			button.textContent = RC._(0x60f, '✓ Đã chép')
 			setTimeout(function () {
 				button.textContent = buttonLabels.get(button)
 			}, 1500)
@@ -300,6 +411,7 @@
 
 	/**
 	 * Đọc releases/versions.json rồi thả mỗi phiên bản thành 1 thẻ, kèm ghi chú.
+	 * Ghi chú phát hành là dữ liệu (viết bằng tiếng Việt), không phải chữ giao diện nên không dịch.
 	 * @returns {Promise}
 	 */
 	function loadReleases() {
@@ -312,7 +424,7 @@
 					return {
 						version: v.version,
 						date: v.date,
-						badge: v.version === list.latest ? 'mới nhất' : '',
+						badge: v.version === list.latest ? RC._(0x60e, 'mới nhất') : '',
 						file: 'releases/' + v.version + '/raccoon-piece.js',
 						embed: '<script src="' + v.url + '" integrity="' + v.sha384 + '" crossorigin="anonymous"></script>'
 					}
@@ -340,23 +452,40 @@
 		RC.lang(detail.lang) // lưu lựa chọn rồi tải lại trang bằng ngôn ngữ mới
 	})
 
-	/** Dịch phần đa ngữ của trang và thả thẻ chào bằng ngôn ngữ đang dùng. */
+	/** Dịch cả trang, rồi mới gỡ rc-cloak (dịch lỗi cũng gỡ, để trang không bị ẩn mãi). */
 	function speakUp() {
 		const current = RC.lang()
+		document.title = RC._(0x001, 'Raccoon Piece 🦝 thư viện front-end tí hon')
+		document.querySelector('meta[name="description"]').setAttribute('content', RC._(0x002, 'Raccoon Piece: thư viện front-end tí hon, không phụ thuộc. Tha component HTML về hang và để bàn chân nhạy bén lo phần sự kiện.'))
 		document.getElementById('current-lang').textContent = current === 'en' ? 'English' : 'Tiếng Việt'
-		document.querySelectorAll('[data-rc-trick="speak"]').forEach(function (button) {
+		document.querySelectorAll('#lang [data-rc-trick="speak"]').forEach(function (button) {
 			button.setAttribute('aria-pressed', String(button.getAttribute('data-lang') === current))
 		})
-		RC.translate('lang')
-		RC.swap('greeting', 'greeting', { name: 'Bông', count: adopted })
+		// nút ở đầu trang chuyển sang ngôn ngữ còn lại
+		document.getElementById('lang-switch').setAttribute('data-lang', current === 'en' ? 'vi' : 'en')
+		return RC.translate().finally(function () {
+			document.querySelectorAll('.rc-cloak').forEach(function (node) {
+				node.classList.remove('rc-cloak')
+			})
+		})
 	}
 
 	/* --------------------------------------------------------------- Khởi động */
 
 	document.getElementById('version').textContent = RC.version
 
-	RC.swap('raccoon-card', 'pack', [nextRaccoon(), nextRaccoon(), nextRaccoon()]).then(updateStats)
-	chat.drop('chat-line', 'chat', [nextLine(), nextLine()]).then(updateChat)
-	speakUp()
-	loadReleases()
+	// chờ file .lang tải xong rồi mới dựng chữ bằng RC._()
+	RC.ready()
+		.catch(function () {})
+		.then(function () {
+			speakUp()
+			RC.swap('raccoon-card', 'pack', [nextRaccoon(), nextRaccoon(), nextRaccoon()]).then(updateStats)
+			chat.drop('chat-line', 'chat', [nextLine(), nextLine()]).then(updateChat)
+			RC.swap('greeting', 'greeting', { name: 'Bông', count: adopted })
+			loadReleases()
+			dailyMood().then(function (mood) {
+				setMood(mood.mood)
+				track('daily-mood', mood)
+			})
+		})
 })()

@@ -1,4 +1,33 @@
 # Tiếng Việt (ngôn ngữ mặc định của demo)
+
+# Đầu trang, tâm trạng
+0x001 = Raccoon Piece 🦝 thư viện front-end tí hon
+0x002 = Raccoon Piece: thư viện front-end tí hon, không phụ thuộc. Tha component HTML về hang và để bàn chân nhạy bén lo phần sự kiện.
+0x004 = Chọc thử xem
+0x005 = Thư viện front-end tí hon: tha component HTML về
+0x006 = hang
+0x007 = , để
+0x008 = bàn chân
+0x009 = nhạy bén lo phần sự kiện.
+0x00a = Tâm trạng hôm nay:
+0x00b = 1 file
+0x00c = Không phụ thuộc
+0x00d = Không cần build
+0x00e = Đa ngữ
+0x00f = Suy tư
+0x010 = Phiên bản
+0x011 = 🌐 English
+0x012 = Xem trang bằng tiếng Anh
+0x013 = Tâm trạng đổi mỗi ngày 1 lần, bốc thăm bằng random.org
+0x020 = 😌 bình thường
+0x021 = 😋 đói bụng
+0x022 = 😴 buồn ngủ
+0x023 = 🤩 phấn khích
+0x024 = 🤔 trầm tư
+0x025 = 😤 cáu kỉnh
+0x026 = 🥰 muốn được ôm
+
+# Đa ngữ
 0x101 = 🌐 Đa ngữ: một trang, nhiều ngôn ngữ
 0x102 = Chữ giao diện được viết dạng _(mã, "ghi chú") ngay trong HTML và component. Bản dịch nằm trong demo/lang/vi.lang, demo/lang/en.lang. Đổi ngôn ngữ là tải lại trang với ngôn ngữ mới, còn nội dung người dùng nhập thì giữ nguyên.
 0x103 = Ngôn ngữ đang dùng:
@@ -7,3 +36,151 @@
 0x110 = Xin chào, mình là {{name}}!
 0x111 = Bầy đang có {{count}} bạn gấu mèo. Thẻ này là component greeting.html, được dịch ngay lúc thả.
 0x112 = Chọc gấu mèo
+
+# Den
+0x201 = 🏠 Den: hang chứa component
+0x202 = Mỗi thẻ gấu mèo bên dưới là file
+0x203 = . Lần đầu,
+0x204 = tha file về và cất vào hang. Demo này cất vào
+0x205 = nên những lần sau lấy thẳng trong hang, không cần tải lại.
+0x206 = đổ dữ liệu vào các chỗ
+0x207 = và tự mã hoá HTML cho an toàn.
+0x210 = RC.drop(): thêm vào cuối
+0x211 = ＋ Nhận nuôi (drop)
+0x212 = RC.drop(..., "afterbegin"): thêm vào đầu
+0x213 = ↑ Nhận nuôi lên đầu
+0x214 = RC.swap() với mảng: dọn rồi thả 3 thẻ
+0x215 = ⇄ Đổi cả bầy (swap)
+0x216 = RC.cleanDen(): dọn hang của mọi den
+0x217 = 🧹 Dọn hang (cleanDen)
+0x218 = Trong bầy:
+0x219 = gấu mèo · Trong hang:
+0x21a = component đã cất
+
+# Den thứ hai: chém gió
+0x280 = 💬 Den thứ hai: chém gió theo chiều dọc
+0x281 = Bên trên, bầy gấu mèo được nuôi theo chiều ngang bằng hang mặc định. Bên dưới, cả bầy chém gió theo chiều dọc bằng một hang riêng tạo bằng
+0x282 = (từ bản 2.1.0): component nằm ở
+0x283 = , cất với
+0x284 = khác hang trên mà hai hang không xoá cache của nhau.
+0x285 = chỉ dọn hang chat, hang thẻ gấu mèo vẫn còn nguyên.
+0x286 = chat.drop(): chém thêm 1 câu
+0x287 = 💬 Chém 1 câu
+0x288 = chat.drop() với mảng: chém liền 3 câu
+0x289 = 💬 Chém liền 3 câu
+0x28a = chat.swap(): dọn khung chat rồi chém lại
+0x28b = ↺ Chém lại từ đầu
+0x28c = chat.cleanDen(): chỉ dọn hang chat
+0x28d = 🧹 Dọn hang chat
+0x28e = Đã chém:
+0x28f = câu · Hang chat:
+0x290 = Ê Mochi, tối qua lục được gì ngon không?
+0x291 = Nửa ổ bánh mì với một quả táo hơi dập.
+0x292 = Táo thì phải rửa thật kỹ rồi mới ăn nha.
+0x293 = Biết rồi. Đeo mặt nạ thì cũng phải sạch sẽ chứ.
+0x294 = Hai đứa nói nhỏ thôi, tui đang ngắm trăng.
+0x295 = Nghe nói bầy mình giờ có hang riêng để chém gió đó.
+0x296 = Ừ, dọn hang này không đụng tới hang nuôi bên trên đâu.
+0x297 = Vậy tối nay khỏi lo bị dọn nhầm. Ngủ thôi 💤
+
+# Paw
+0x301 = 🐾 Paw: bàn chân nhạy bén
+0x302 = Không cần gắn sự kiện cho từng nút. Chỉ cần đặt
+0x303 = trong HTML. Khi bạn bấm, bàn chân leo ngược cây DOM tìm
+0x304 = gần nhất, chạy
+0x305 = (bản năng) rồi tới
+0x306 = (mánh khoé) cùng tên. Mọi
+0x307 = trên đường leo được gom vào
+0x310 = Đổi tâm trạng
+0x311 = Trick dạng object: chỉ nhận đúng các thuộc tính khai báo trong
+0x312 = 😋 Đói
+0x313 = 😴 Buồn ngủ
+0x314 = 🤩 Phấn khích
+0x315 = Dấu chân
+0x316 = lần cho ăn
+0x317 = Xoá
+0x318 = Mỗi lần bàn chân chạm, một dòng được thả vào đây bằng
+
+# Mask
+0x401 = 🎭 Mask: soi node dưới con trỏ
+0x402 = Bật mặt nạ rồi rê chuột khắp trang: bảng nhỏ hiện
+0x403 = , tên Trick, thẻ, vị trí và kích thước của node dưới con trỏ. Rất tiện khi gỡ lỗi giao diện.
+0x404 = Bật / tắt Mask
+0x405 = 🎭 Bật Mask
+0x406 = 🙈 Tắt Mask
+
+# Suy tư
+0x501 = 🤔 Gấu mèo suy tư
+0x502 = Raccoon Piece là
+0x503 = thư viện
+0x504 = , không phải framework. Nó làm vài việc nhỏ cho tốt rồi tránh đường cho bạn. Đây là những điều gấu mèo nghĩ mỗi khi có ai đề nghị thêm tính năng.
+0x505 = Hỏi gấu mèo đang nghĩ gì
+0x506 = Gấu mèo đang nghĩ gì?
+0x507 = Bấm vào gấu mèo để nghe thêm một suy nghĩ.
+0x510 = Hang nhỏ thôi, nhưng cái gì cần là có.
+0x511 = Vòng lặp à? JavaScript làm tốt việc đó lâu rồi.
+0x512 = Mỗi mánh khoé một việc. Mánh này hỏng, mánh khác vẫn chạy.
+0x513 = Rửa sạch dữ liệu trước khi ăn. Cẩn thận chẳng bao giờ thừa.
+0x514 = Không cần build. Thả file vào trang là chạy.
+0x515 = Đường cũ vẫn đi được: link phiên bản cũ không bao giờ đổi.
+0x516 = Muốn thêm router? Cứ dùng thư viện khác, mình đứng cạnh được.
+0x517 = Ít luật lệ thì ít thứ phải nhớ.
+0x520 = 🍃 Nhỏ và đủ dùng
+0x521 = Một file, không phụ thuộc, không cần build. Đọc hết mã nguồn trong một buổi chiều.
+0x522 = 🧺 HTML là HTML, JS là JS
+0x523 = Template chỉ có
+0x524 = và
+0x525 = . Vòng lặp, điều kiện bạn viết bằng JavaScript bạn đã biết.
+0x526 = 🌳 Không bó buộc
+0x527 = Không chiếm cả trang, không đặt luật cho dự án. Dùng chung với code nào cũng được, chỉ dùng Den hay chỉ dùng Paw cũng được.
+0x528 = 🛡️ An toàn mặc định
+0x529 = Dữ liệu được mã hoá HTML, component chỉ tải từ domain được phép, Trick lỗi không kéo theo phần còn lại.
+0x52a = 🔗 Không phá thứ đang chạy
+0x52b = Link nhúng theo phiên bản không bao giờ đổi, tên cũ vẫn dùng được.
+0x52c = 🙅 Những thứ sẽ không có
+0x52d = Vòng lặp hay điều kiện trong template, virtual DOM, quản lý state, router, bước build. Cần thì dùng thư viện chuyên cho việc đó, gấu mèo vẫn chạy cạnh được.
+
+# Phiên bản
+0x601 = 🏷️ Phiên bản
+0x602 = Chọn phiên bản bạn muốn rồi bấm
+0x603 = Chép thẻ nhúng
+0x604 = , dán vào trang là chạy. Link theo phiên bản không bao giờ thay đổi, kèm mã
+0x605 = để trình duyệt kiểm tra file không bị sửa.
+0x606 = Luôn dùng bản mới nhất
+0x607 = : tự cập nhật khi có phiên bản mới, hợp để thử nghiệm
+0x608 = Chép thẻ nhúng bản mới nhất
+0x609 = Đang tải danh sách phiên bản...
+0x60a = 📋 Chép thẻ nhúng
+0x60b = Danh sách này được thả bằng chính
+0x60c = từ
+0x60d = . Xem thêm
+0x60e = mới nhất
+0x60f = ✓ Đã chép
+0x610 = Chép thẻ nhúng v{{version}}
+0x611 = ⬇ Tải file
+
+# Cài đặt
+0x701 = 📦 Cài đặt
+0x702 = Chép thẻ nhúng ở mục
+0x703 = , hoặc tải
+0x704 = về rồi nhúng vào trang. Xong.
+0x705 = Lưu ý: trình duyệt chặn
+0x706 = khi mở file trực tiếp
+0x707 = . Hãy chạy qua một web server tĩnh, ví dụ
+0x708 = hoặc
+
+# Component thẻ gấu mèo, sở thích
+0x801 = Chọc {{name}}
+0x802 = Đã ăn:
+0x803 = Cho {{name}} ăn
+0x804 = Cho ăn
+0x805 = Thả {{name}} về rừng
+0x806 = Thả về rừng
+0x810 = Rửa táo thật kỹ trước khi ăn
+0x811 = Lục thùng rác lúc nửa đêm
+0x812 = Leo cây ngắm trăng
+0x813 = Giấu hạt dẻ khắp nơi
+0x814 = Đeo mặt nạ đi dạo
+0x815 = Ngủ nướng tới chiều
+0x816 = Bắt đom đóm
+0x817 = Nghịch nước ở suối

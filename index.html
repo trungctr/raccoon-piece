@@ -3,6 +3,7 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<!-- tiêu đề và mô tả được demo.js dịch bằng RC._() -->
 		<title>Raccoon Piece 🦝 thư viện front-end tí hon</title>
 		<meta
 			name="description"
@@ -13,129 +14,151 @@
 			href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦝</text></svg>"
 		/>
 		<link rel="stylesheet" href="demo/demo.css" />
+		<!-- che vùng có _() cho tới khi dịch xong, để không thấy chữ _() thoáng hiện -->
+		<style>
+			.rc-cloak {
+				visibility: hidden;
+			}
+		</style>
+		<noscript>
+			<style>
+				.rc-cloak {
+					visibility: visible;
+				}
+			</style>
+		</noscript>
 	</head>
 
 	<body>
-		<header class="hero">
+		<header class="hero rc-cloak">
 			<div
 				class="hero__mascot"
 				data-rc-trick="poke"
-				data-rc-about="Chọc gấu mèo"
+				data-rc-about="_(0x112,'Chọc gấu mèo')"
 				data-name="Raccoon Piece"
-				title="Chọc thử xem"
+				title="_(0x004,'Chọc thử xem')"
 			>
 				🦝
 			</div>
 			<h1 class="hero__title">Raccoon Piece</h1>
 			<p class="hero__tagline">
-				Thư viện front-end tí hon: tha component HTML về <b>hang</b>, để
-				<b>bàn chân</b> nhạy bén lo phần sự kiện.
+				_(0x005,"Thư viện front-end tí hon: tha component HTML về") <b>_(0x006,"hang")</b>_(0x007,", để")
+				<b>_(0x008,"bàn chân")</b> _(0x009,"nhạy bén lo phần sự kiện.")
 			</p>
-			<p class="hero__mood" id="mood">Tâm trạng hôm nay: 😌 bình thường</p>
+			<p class="hero__mood" title="_(0x013,'Tâm trạng đổi mỗi ngày 1 lần, bốc thăm bằng random.org')">_(0x00a,"Tâm trạng hôm nay:") <span id="mood">…</span></p>
 			<ul class="hero__facts">
-				<li>1 file</li>
-				<li>Không phụ thuộc</li>
-				<li>Không cần build</li>
+				<li>_(0x00b,"1 file")</li>
+				<li>_(0x00c,"Không phụ thuộc")</li>
+				<li>_(0x00d,"Không cần build")</li>
 				<li>MIT</li>
 			</ul>
 			<nav class="hero__nav">
 				<a class="btn" href="#den">Den</a>
 				<a class="btn" href="#paw">Paw</a>
 				<a class="btn" href="#mask">Mask</a>
-				<a class="btn" href="#lang">Đa ngữ</a>
-				<a class="btn" href="#ponder">Suy tư</a>
-				<a class="btn btn--ghost" href="#releases">Phiên bản</a>
+				<a class="btn" href="#lang">_(0x00e,"Đa ngữ")</a>
+				<a class="btn" href="#ponder">_(0x00f,"Suy tư")</a>
+				<a class="btn btn--ghost" href="#releases">_(0x010,"Phiên bản")</a>
 				<a class="btn btn--ghost" href="https://github.com/trungctr/raccoon-piece">GitHub</a>
+				<button class="btn btn--ghost" id="lang-switch" data-rc-trick="speak" data-lang="en" data-rc-about="_(0x012,'Xem trang bằng tiếng Anh')">
+					_(0x011,"🌐 English")
+				</button>
 			</nav>
 		</header>
 
-		<main>
+		<main class="rc-cloak">
 			<!-- DEN -->
 			<section class="section" id="den">
-				<h2>🏠 Den: hang chứa component</h2>
+				<h2>_(0x201,"🏠 Den: hang chứa component")</h2>
 				<p>
-					Mỗi thẻ gấu mèo bên dưới là file
-					<code>demo/den/raccoon-card.html</code>. Lần đầu,
-					<code>RC.forage()</code> tha file về và cất vào hang. Demo này cất vào
-					<code>localStorage</code> (<code>cache: 'local'</code>), nên những lần sau lấy thẳng
-					trong hang, không cần tải lại. <code>RC.wash()</code> đổ dữ liệu vào các chỗ
-					<code>{{name}}</code>, <code>{{hobby}}</code> và tự mã hoá HTML cho an toàn.
+					_(0x202,"Mỗi thẻ gấu mèo bên dưới là file")
+					<code>demo/den/raccoon-card.html</code>_(0x203,". Lần đầu,")
+					<code>RC.forage()</code> _(0x204,"tha file về và cất vào hang. Demo này cất vào")
+					<code>localStorage</code> (<code>cache: 'local'</code>), _(0x205,"nên những lần sau lấy thẳng trong hang, không cần tải lại.")
+					<code>RC.wash()</code> _(0x206,"đổ dữ liệu vào các chỗ")
+					<code>{{name}}</code>, <code>{{hobby}}</code> _(0x207,"và tự mã hoá HTML cho an toàn.")
 				</p>
 
 				<div class="toolbar">
-					<button class="btn" data-rc-trick="adopt" data-rc-about="RC.drop(): thêm vào cuối">
-						＋ Nhận nuôi (drop)
+					<button class="btn" data-rc-trick="adopt" data-rc-about="_(0x210,'RC.drop(): thêm vào cuối')">
+						_(0x211,"＋ Nhận nuôi (drop)")
 					</button>
 					<button
 						class="btn"
 						data-rc-trick="adopt-first"
-						data-rc-about="RC.drop(..., 'afterbegin'): thêm vào đầu"
+						data-rc-about="_(0x212,'RC.drop(..., &quot;afterbegin&quot;): thêm vào đầu')"
 					>
-						↑ Nhận nuôi lên đầu
+						_(0x213,"↑ Nhận nuôi lên đầu")
 					</button>
-					<button class="btn" data-rc-trick="swap-pack" data-rc-about="RC.swap() với mảng: dọn rồi thả 3 thẻ">
-						⇄ Đổi cả bầy (swap)
+					<button class="btn" data-rc-trick="swap-pack" data-rc-about="_(0x214,'RC.swap() với mảng: dọn rồi thả 3 thẻ')">
+						_(0x215,"⇄ Đổi cả bầy (swap)")
 					</button>
 					<button
 						class="btn btn--ghost"
 						data-rc-trick="clean-den"
-						data-rc-about="RC.cleanDen(): dọn hang của mọi den"
+						data-rc-about="_(0x216,'RC.cleanDen(): dọn hang của mọi den')"
 					>
-						🧹 Dọn hang (cleanDen)
+						_(0x217,"🧹 Dọn hang (cleanDen)")
 					</button>
 				</div>
 
 				<p class="stats">
-					Trong bầy: <b id="pack-count">0</b> gấu mèo · Trong hang:
-					<b id="den-count">0</b> component đã cất
+					_(0x218,"Trong bầy:") <b id="pack-count">0</b> _(0x219,"gấu mèo · Trong hang:")
+					<b id="den-count">0</b> _(0x21a,"component đã cất")
 				</p>
 
 				<div class="pack" id="pack"></div>
 
-				<pre class="code"><code>RC.configure({ componentPath: 'demo/den/', cache: 'local' })
+				<pre class="code" data-only="vi"><code>RC.configure({ componentPath: 'demo/den/', cache: 'local' })
 
 RC.drop('raccoon-card', 'pack', { id: 'raccoon-1', name: 'Bông', hobby: 'Rửa táo' })
 RC.drop('raccoon-card', 'pack', data, 'afterbegin') // thêm vào đầu
 RC.swap('raccoon-card', 'pack', [data1, data2])     // dọn #pack rồi thả cả mảng
 RC.cleanDen()                                       // dọn hang của mọi den</code></pre>
+				<pre class="code" data-only="en"><code>RC.configure({ componentPath: 'demo/den/', cache: 'local' })
+
+RC.drop('raccoon-card', 'pack', { id: 'raccoon-1', name: 'Bông', hobby: 'Washing apples' })
+RC.drop('raccoon-card', 'pack', data, 'afterbegin') // add to the front
+RC.swap('raccoon-card', 'pack', [data1, data2])     // clear #pack, then drop the whole array
+RC.cleanDen()                                       // clean every den</code></pre>
 
 				<!-- DEN THỨ HAI: CHÉM GIÓ -->
-				<h3 class="subhead" id="den-chat">💬 Den thứ hai: chém gió theo chiều dọc</h3>
+				<h3 class="subhead" id="den-chat">_(0x280,"💬 Den thứ hai: chém gió theo chiều dọc")</h3>
 				<p>
-					Bên trên, bầy gấu mèo được nuôi theo chiều ngang bằng hang mặc định. Bên dưới, cả bầy chém
-					gió theo chiều dọc bằng một hang riêng tạo bằng <code>RC.den()</code> (từ bản 2.1.0):
-					component nằm ở <code>demo/chat/</code>, cất với <code>cacheVersion</code> khác hang trên
-					mà hai hang không xoá cache của nhau. <code>chat.cleanDen()</code> chỉ dọn hang chat, hang
-					thẻ gấu mèo vẫn còn nguyên.
+					_(0x281,"Bên trên, bầy gấu mèo được nuôi theo chiều ngang bằng hang mặc định. Bên dưới, cả bầy chém gió theo chiều dọc bằng một hang riêng tạo bằng")
+					<code>RC.den()</code> _(0x282,"(từ bản 2.1.0): component nằm ở")
+					<code>demo/chat/</code>_(0x283,", cất với") <code>cacheVersion</code>
+					_(0x284,"khác hang trên mà hai hang không xoá cache của nhau.")
+					<code>chat.cleanDen()</code> _(0x285,"chỉ dọn hang chat, hang thẻ gấu mèo vẫn còn nguyên.")
 				</p>
 
 				<div class="toolbar">
-					<button class="btn" data-rc-trick="chat-say" data-rc-about="chat.drop(): chém thêm 1 câu">
-						💬 Chém 1 câu
+					<button class="btn" data-rc-trick="chat-say" data-rc-about="_(0x286,'chat.drop(): chém thêm 1 câu')">
+						_(0x287,"💬 Chém 1 câu")
 					</button>
-					<button class="btn" data-rc-trick="chat-burst" data-rc-about="chat.drop() với mảng: chém liền 3 câu">
-						💬 Chém liền 3 câu
+					<button class="btn" data-rc-trick="chat-burst" data-rc-about="_(0x288,'chat.drop() với mảng: chém liền 3 câu')">
+						_(0x289,"💬 Chém liền 3 câu")
 					</button>
-					<button class="btn" data-rc-trick="chat-restart" data-rc-about="chat.swap(): dọn khung chat rồi chém lại">
-						↺ Chém lại từ đầu
+					<button class="btn" data-rc-trick="chat-restart" data-rc-about="_(0x28a,'chat.swap(): dọn khung chat rồi chém lại')">
+						_(0x28b,"↺ Chém lại từ đầu")
 					</button>
 					<button
 						class="btn btn--ghost"
 						data-rc-trick="chat-clean"
-						data-rc-about="chat.cleanDen(): chỉ dọn hang chat"
+						data-rc-about="_(0x28c,'chat.cleanDen(): chỉ dọn hang chat')"
 					>
-						🧹 Dọn hang chat
+						_(0x28d,"🧹 Dọn hang chat")
 					</button>
 				</div>
 
 				<p class="stats">
-					Đã chém: <b id="chat-count">0</b> câu · Hang chat: <b id="chat-den-count">0</b> component
-					đã cất
+					_(0x28e,"Đã chém:") <b id="chat-count">0</b> _(0x28f,"câu · Hang chat:") <b id="chat-den-count">0</b>
+					_(0x21a,"component đã cất")
 				</p>
 
 				<ol class="chat" id="chat" aria-live="polite"></ol>
 
-				<pre class="code"><code>const chat = RC.den({
+				<pre class="code" data-only="vi"><code>const chat = RC.den({
   name: 'chat',
   componentPath: 'demo/chat/',
   allow: ['chat-line'],  // từ 2.2.0: chỉ tải đúng component này
@@ -148,31 +171,44 @@ chat.drop('chat-line', 'chat', [line1, line2, line3]) // mảng: thả lần lư
 chat.swap('chat-line', 'chat', line1)                // dọn khung chat rồi thả
 chat.cleanDen()                                      // chỉ dọn hang chat
 chat.drop('../den/raccoon-card', 'chat')             // bị chặn: ngoài thư mục và ngoài allow</code></pre>
+				<pre class="code" data-only="en"><code>const chat = RC.den({
+  name: 'chat',
+  componentPath: 'demo/chat/',
+  allow: ['chat-line'],  // since 2.2.0: only this component can be loaded
+  cache: 'local',
+  cacheVersion: '1'
+})
+
+chat.drop('chat-line', 'chat', { who: 'Bông', text: 'Hey Mochi...', side: 'left' })
+chat.drop('chat-line', 'chat', [line1, line2, line3]) // array: drop the lines one by one
+chat.swap('chat-line', 'chat', line1)                // clear the chat, then drop
+chat.cleanDen()                                      // clean only the chat den
+chat.drop('../den/raccoon-card', 'chat')             // blocked: outside the folder and the allow list</code></pre>
 			</section>
 
 			<!-- PAW -->
 			<section class="section" id="paw">
-				<h2>🐾 Paw: bàn chân nhạy bén</h2>
+				<h2>_(0x301,"🐾 Paw: bàn chân nhạy bén")</h2>
 				<p>
-					Không cần gắn sự kiện cho từng nút. Chỉ cần đặt
-					<code>data-rc-trick</code> trong HTML. Khi bạn bấm, bàn chân leo
-					ngược cây DOM tìm <code>data-rc-trick</code> gần nhất, chạy
-					<b>Instinct</b> (bản năng) rồi tới <b>Trick</b> (mánh khoé) cùng
-					tên. Mọi <code>data-*</code> trên đường leo được gom vào
+					_(0x302,"Không cần gắn sự kiện cho từng nút. Chỉ cần đặt")
+					<code>data-rc-trick</code> _(0x303,"trong HTML. Khi bạn bấm, bàn chân leo ngược cây DOM tìm")
+					<code>data-rc-trick</code> _(0x304,"gần nhất, chạy")
+					<b>Instinct</b> _(0x305,"(bản năng) rồi tới") <b>Trick</b> _(0x306,"(mánh khoé) cùng tên. Mọi")
+					<code>data-*</code> _(0x307,"trên đường leo được gom vào")
 					<code>detail</code>.
 				</p>
 
 				<div class="paw-grid">
 					<div class="panel">
-						<h3>Đổi tâm trạng</h3>
+						<h3>_(0x310,"Đổi tâm trạng")</h3>
 						<p class="muted">
-							Trick dạng object: chỉ nhận đúng các thuộc tính khai báo trong
+							_(0x311,"Trick dạng object: chỉ nhận đúng các thuộc tính khai báo trong")
 							<code>details</code>.
 						</p>
 						<div class="toolbar" data-mood-group="hero">
-							<button class="btn" data-rc-trick="mood" data-mood="😋 đói bụng">😋 Đói</button>
-							<button class="btn" data-rc-trick="mood" data-mood="😴 buồn ngủ">😴 Buồn ngủ</button>
-							<button class="btn" data-rc-trick="mood" data-mood="🤩 phấn khích">🤩 Phấn khích</button>
+							<button class="btn" data-rc-trick="mood" data-mood="hungry">_(0x312,"😋 Đói")</button>
+							<button class="btn" data-rc-trick="mood" data-mood="sleepy">_(0x313,"😴 Buồn ngủ")</button>
+							<button class="btn" data-rc-trick="mood" data-mood="excited">_(0x314,"🤩 Phấn khích")</button>
 						</div>
 						<pre class="code"><code>RC.trick('mood', {
   details: { 'data-mood': '', 'data-mood-group': '' },
@@ -182,33 +218,39 @@ chat.drop('../den/raccoon-card', 'chat')             // bị chặn: ngoài thư
 
 					<div class="panel">
 						<h3>
-							<span>Dấu chân <small class="muted">(<span id="feed-count">0</span> lần cho ăn)</small></span>
-							<button class="btn btn--small btn--ghost" data-rc-trick="clear-log">Xoá</button>
+							<span>_(0x315,"Dấu chân") <small class="muted">(<span id="feed-count">0</span> _(0x316,"lần cho ăn"))</small></span>
+							<button class="btn btn--small btn--ghost" data-rc-trick="clear-log">_(0x317,"Xoá")</button>
 						</h3>
-						<p class="muted">Mỗi lần bàn chân chạm, một dòng được thả vào đây bằng <code>RC.drop()</code>.</p>
+						<p class="muted">_(0x318,"Mỗi lần bàn chân chạm, một dòng được thả vào đây bằng") <code>RC.drop()</code>.</p>
 						<ol class="log" id="paw-log"></ol>
 					</div>
 				</div>
 
-				<pre class="code"><code>&lt;button data-rc-trick="feed" data-rc-about="Cho Bông ăn"&gt;Cho ăn&lt;/button&gt;
+				<pre class="code" data-only="vi"><code>&lt;button data-rc-trick="feed" data-rc-about="Cho Bông ăn"&gt;Cho ăn&lt;/button&gt;
 
 RC.instinct('feed', () =&gt; feedCount++)          // luôn chạy trước
 const off = RC.trick('feed', (detail, event) =&gt; {
   // detail = { about: 'Cho Bông ăn', raccoon: 'raccoon-1', name: 'Bông' }
 })
 off() // gỡ Trick khi không cần nữa</code></pre>
+				<pre class="code" data-only="en"><code>&lt;button data-rc-trick="feed" data-rc-about="Feed Bông"&gt;Feed&lt;/button&gt;
+
+RC.instinct('feed', () =&gt; feedCount++)          // always runs first
+const off = RC.trick('feed', (detail, event) =&gt; {
+  // detail = { about: 'Feed Bông', raccoon: 'raccoon-1', name: 'Bông' }
+})
+off() // remove the Trick when you no longer need it</code></pre>
 			</section>
 
 			<!-- MASK -->
 			<section class="section" id="mask">
-				<h2>🎭 Mask: soi node dưới con trỏ</h2>
+				<h2>_(0x401,"🎭 Mask: soi node dưới con trỏ")</h2>
 				<p>
-					Bật mặt nạ rồi rê chuột khắp trang: bảng nhỏ hiện
-					<code>data-rc-about</code>, tên Trick, thẻ, vị trí và kích thước của
-					node dưới con trỏ. Rất tiện khi gỡ lỗi giao diện.
+					_(0x402,"Bật mặt nạ rồi rê chuột khắp trang: bảng nhỏ hiện")
+					<code>data-rc-about</code>_(0x403,", tên Trick, thẻ, vị trí và kích thước của node dưới con trỏ. Rất tiện khi gỡ lỗi giao diện.")
 				</p>
-				<button class="btn" id="mask-toggle" data-rc-trick="toggle-mask" data-rc-about="Bật / tắt Mask">
-					🎭 Bật Mask
+				<button class="btn" id="mask-toggle" data-rc-trick="toggle-mask" data-rc-about="_(0x404,'Bật / tắt Mask')">
+					_(0x405,"🎭 Bật Mask")
 				</button>
 			</section>
 
@@ -229,7 +271,7 @@ off() // gỡ Trick khi không cần nữa</code></pre>
 
 				<div id="greeting"></div>
 
-				<pre class="code"><code>&lt;!-- trong HTML / component: chữ trong ngoặc chỉ là ghi chú cho lập trình viên --&gt;
+				<pre class="code" data-only="vi"><code>&lt;!-- trong HTML / component: chữ trong ngoặc chỉ là ghi chú cho lập trình viên --&gt;
 &lt;h3&gt;_(0x110,"Xin chào, mình là {{name}}!")&lt;/h3&gt;
 &lt;button title="_(0x112,'Chọc gấu mèo')"&gt;...&lt;/button&gt;
 
@@ -237,101 +279,102 @@ off() // gỡ Trick khi không cần nữa</code></pre>
 0x110 = Hi, I'm {{name}}!
 
 RC.configure({ langPath: 'demo/lang/', defaultLang: 'vi' })
-RC.translate('lang')                     // dịch HTML gốc của trang
+RC.translate()                           // dịch HTML gốc của cả trang
 RC.drop('greeting', 'greeting', data)    // component tự dịch khi thả
 RC._(0x112, 'Chọc gấu mèo')              // dịch trong JS
 RC.lang('en')                            // đổi ngôn ngữ (tải lại trang)</code></pre>
+				<pre class="code" data-only="en"><code>&lt;!-- in HTML / components: the quoted text is only a note for developers --&gt;
+&lt;h3&gt;_(0x110,"Xin chào, mình là {{name}}!")&lt;/h3&gt;
+&lt;button title="_(0x112,'Chọc gấu mèo')"&gt;...&lt;/button&gt;
+
+# demo/lang/en.lang
+0x110 = Hi, I'm {{name}}!
+
+RC.configure({ langPath: 'demo/lang/', defaultLang: 'vi' })
+RC.translate()                           // translate the whole page's own HTML
+RC.drop('greeting', 'greeting', data)    // components translate themselves when dropped
+RC._(0x112, 'Chọc gấu mèo')              // translate in JS
+RC.lang('en')                            // switch language (reloads the page)</code></pre>
 			</section>
 
 			<!-- PONDER -->
 			<section class="section" id="ponder">
-				<h2>🤔 Gấu mèo suy tư</h2>
+				<h2>_(0x501,"🤔 Gấu mèo suy tư")</h2>
 				<p>
-					Raccoon Piece là <b>thư viện</b>, không phải framework. Nó làm vài việc nhỏ cho tốt rồi
-					tránh đường cho bạn. Đây là những điều gấu mèo nghĩ mỗi khi có ai đề nghị thêm tính năng.
+					_(0x502,"Raccoon Piece là") <b>_(0x503,"thư viện")</b>_(0x504,", không phải framework. Nó làm vài việc nhỏ cho tốt rồi tránh đường cho bạn. Đây là những điều gấu mèo nghĩ mỗi khi có ai đề nghị thêm tính năng.")
 				</p>
 
 				<div class="ponder">
-					<div class="ponder__raccoon" data-rc-trick="ponder" data-rc-about="Hỏi gấu mèo đang nghĩ gì" title="Gấu mèo đang nghĩ gì?">
+					<div class="ponder__raccoon" data-rc-trick="ponder" data-rc-about="_(0x505,'Hỏi gấu mèo đang nghĩ gì')" title="_(0x506,'Gấu mèo đang nghĩ gì?')">
 						🦝
 					</div>
 					<blockquote class="ponder__bubble" id="ponder-bubble">
-						Hang nhỏ thôi, nhưng cái gì cần là có.
+						_(0x510,"Hang nhỏ thôi, nhưng cái gì cần là có.")
 					</blockquote>
 				</div>
-				<p class="muted ponder__hint">Bấm vào gấu mèo để nghe thêm một suy nghĩ.</p>
+				<p class="muted ponder__hint">_(0x507,"Bấm vào gấu mèo để nghe thêm một suy nghĩ.")</p>
 
 				<div class="thoughts">
 					<article class="thought">
-						<h3>🍃 Nhỏ và đủ dùng</h3>
-						<p>Một file, không phụ thuộc, không cần build. Đọc hết mã nguồn trong một buổi chiều.</p>
+						<h3>_(0x520,"🍃 Nhỏ và đủ dùng")</h3>
+						<p>_(0x521,"Một file, không phụ thuộc, không cần build. Đọc hết mã nguồn trong một buổi chiều.")</p>
 					</article>
 					<article class="thought">
-						<h3>🧺 HTML là HTML, JS là JS</h3>
+						<h3>_(0x522,"🧺 HTML là HTML, JS là JS")</h3>
 						<p>
-							Template chỉ có <code>{{khoá}}</code> và <code>{{{khoá}}}</code>. Vòng lặp, điều kiện bạn viết
-							bằng JavaScript bạn đã biết.
+							_(0x523,"Template chỉ có") <code>{{khoá}}</code> _(0x524,"và") <code>{{{khoá}}}</code>_(0x525,". Vòng lặp, điều kiện bạn viết bằng JavaScript bạn đã biết.")
 						</p>
 					</article>
 					<article class="thought">
-						<h3>🌳 Không bó buộc</h3>
-						<p>
-							Không chiếm cả trang, không đặt luật cho dự án. Dùng chung với code nào cũng được, chỉ dùng
-							Den hay chỉ dùng Paw cũng được.
-						</p>
+						<h3>_(0x526,"🌳 Không bó buộc")</h3>
+						<p>_(0x527,"Không chiếm cả trang, không đặt luật cho dự án. Dùng chung với code nào cũng được, chỉ dùng Den hay chỉ dùng Paw cũng được.")</p>
 					</article>
 					<article class="thought">
-						<h3>🛡️ An toàn mặc định</h3>
-						<p>
-							Dữ liệu được mã hoá HTML, component chỉ tải từ domain được phép, Trick lỗi không kéo theo phần
-							còn lại.
-						</p>
+						<h3>_(0x528,"🛡️ An toàn mặc định")</h3>
+						<p>_(0x529,"Dữ liệu được mã hoá HTML, component chỉ tải từ domain được phép, Trick lỗi không kéo theo phần còn lại.")</p>
 					</article>
 					<article class="thought">
-						<h3>🔗 Không phá thứ đang chạy</h3>
-						<p>Link nhúng theo phiên bản không bao giờ đổi, tên cũ vẫn dùng được.</p>
+						<h3>_(0x52a,"🔗 Không phá thứ đang chạy")</h3>
+						<p>_(0x52b,"Link nhúng theo phiên bản không bao giờ đổi, tên cũ vẫn dùng được.")</p>
 					</article>
 					<article class="thought thought--not">
-						<h3>🙅 Những thứ sẽ không có</h3>
-						<p>
-							Vòng lặp hay điều kiện trong template, virtual DOM, quản lý state, router, bước build. Cần thì
-							dùng thư viện chuyên cho việc đó, gấu mèo vẫn chạy cạnh được.
-						</p>
+						<h3>_(0x52c,"🙅 Những thứ sẽ không có")</h3>
+						<p>_(0x52d,"Vòng lặp hay điều kiện trong template, virtual DOM, quản lý state, router, bước build. Cần thì dùng thư viện chuyên cho việc đó, gấu mèo vẫn chạy cạnh được.")</p>
 					</article>
 				</div>
 			</section>
 
 			<!-- RELEASES -->
 			<section class="section" id="releases">
-				<h2>🏷️ Phiên bản</h2>
+				<h2>_(0x601,"🏷️ Phiên bản")</h2>
 				<p>
-					Chọn phiên bản bạn muốn rồi bấm <b>Chép thẻ nhúng</b>, dán vào trang là chạy. Link theo phiên bản
-					không bao giờ thay đổi, kèm mã <code>integrity</code> để trình duyệt kiểm tra file không bị sửa.
+					_(0x602,"Chọn phiên bản bạn muốn rồi bấm") <b>_(0x603,"Chép thẻ nhúng")</b>_(0x604,", dán vào trang là chạy. Link theo phiên bản không bao giờ thay đổi, kèm mã")
+					<code>integrity</code> _(0x605,"để trình duyệt kiểm tra file không bị sửa.")
 				</p>
 
 				<div class="panel latest">
 					<p>
-						<b>Luôn dùng bản mới nhất</b>
-						<span class="muted">: tự cập nhật khi có phiên bản mới, hợp để thử nghiệm</span>
+						<b>_(0x606,"Luôn dùng bản mới nhất")</b>
+						<span class="muted">_(0x607,": tự cập nhật khi có phiên bản mới, hợp để thử nghiệm")</span>
 					</p>
 					<pre class="code"><code>&lt;script src="https://trungctr.github.io/raccoon-piece/raccoon-piece.js"&gt;&lt;/script&gt;</code></pre>
 					<button
 						class="btn btn--small"
 						data-rc-trick="copy-embed"
-						data-rc-about="Chép thẻ nhúng bản mới nhất"
+						data-rc-about="_(0x608,'Chép thẻ nhúng bản mới nhất')"
 						data-embed="&lt;script src=&quot;https://trungctr.github.io/raccoon-piece/raccoon-piece.js&quot;&gt;&lt;/script&gt;"
 					>
-						📋 Chép thẻ nhúng
+						_(0x60a,"📋 Chép thẻ nhúng")
 					</button>
 				</div>
 
 				<div class="releases" id="release-list">
-					<p class="muted">Đang tải danh sách phiên bản...</p>
+					<p class="muted">_(0x609,"Đang tải danh sách phiên bản...")</p>
 				</div>
 
 				<p class="muted">
-					Danh sách này được thả bằng chính <code>RC.swap()</code> từ
-					<a href="releases/versions.json">releases/versions.json</a>. Xem thêm
+					_(0x60b,"Danh sách này được thả bằng chính") <code>RC.swap()</code> _(0x60c,"từ")
+					<a href="releases/versions.json">releases/versions.json</a>_(0x60d,". Xem thêm")
 					<a href="https://github.com/trungctr/raccoon-piece/releases">GitHub Releases</a> ·
 					<a href="https://github.com/trungctr/raccoon-piece/blob/main/CHANGELOG.md">CHANGELOG</a>
 				</p>
@@ -339,9 +382,12 @@ RC.lang('en')                            // đổi ngôn ngữ (tải lại tran
 
 			<!-- INSTALL -->
 			<section class="section" id="install">
-				<h2>📦 Cài đặt</h2>
-				<p>Chép thẻ nhúng ở mục <a href="#releases">Phiên bản</a>, hoặc tải <code>raccoon-piece.js</code> về rồi nhúng vào trang. Xong.</p>
-				<pre class="code"><code>&lt;script src="raccoon-piece.js"&gt;&lt;/script&gt;
+				<h2>_(0x701,"📦 Cài đặt")</h2>
+				<p>
+					_(0x702,"Chép thẻ nhúng ở mục") <a href="#releases">_(0x010,"Phiên bản")</a>_(0x703,", hoặc tải") <code>raccoon-piece.js</code>
+					_(0x704,"về rồi nhúng vào trang. Xong.")
+				</p>
+				<pre class="code" data-only="vi"><code>&lt;script src="raccoon-piece.js"&gt;&lt;/script&gt;
 &lt;script&gt;
   RC.configure({ componentPath: 'components/' })
 
@@ -349,10 +395,18 @@ RC.lang('en')                            // đổi ngôn ngữ (tải lại tran
 &lt;/script&gt;
 
 &lt;button data-rc-trick="hello" data-name="Gấu mèo"&gt;Chào&lt;/button&gt;</code></pre>
+				<pre class="code" data-only="en"><code>&lt;script src="raccoon-piece.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+  RC.configure({ componentPath: 'components/' })
+
+  RC.trick('hello', (detail) =&gt; alert('Hello ' + detail.name))
+&lt;/script&gt;
+
+&lt;button data-rc-trick="hello" data-name="Raccoon"&gt;Say hi&lt;/button&gt;</code></pre>
 				<p class="muted">
-					Lưu ý: trình duyệt chặn <code>fetch</code> khi mở file trực tiếp
-					(<code>file://</code>). Hãy chạy qua một web server tĩnh, ví dụ
-					<code>npx serve .</code> hoặc <code>python -m http.server</code>.
+					_(0x705,"Lưu ý: trình duyệt chặn") <code>fetch</code> _(0x706,"khi mở file trực tiếp")
+					(<code>file://</code>)_(0x707,". Hãy chạy qua một web server tĩnh, ví dụ")
+					<code>npx serve .</code> _(0x708,"hoặc") <code>python -m http.server</code>.
 				</p>
 			</section>
 		</main>

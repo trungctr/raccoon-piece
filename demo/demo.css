@@ -169,6 +169,12 @@ h3 {
 	gap: 0.6rem;
 }
 
+/* ví dụ code có 2 bản: chỉ hiện bản đúng với ngôn ngữ của trang (<html lang>) */
+html[lang='en'] [data-only='vi'],
+html:not([lang='en']) [data-only='en'] {
+	display: none;
+}
+
 /* ---------- section ---------- */
 main {
 	max-width: 960px;

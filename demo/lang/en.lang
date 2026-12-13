@@ -1,4 +1,33 @@
 # English
+
+# Header, mood
+0x001 = Raccoon Piece 🦝 a tiny front-end library
+0x002 = Raccoon Piece: a tiny front-end library with no dependencies. It fetches HTML components into a den and lets nimble paws handle the events.
+0x004 = Give it a poke
+0x005 = A tiny front-end library: it fetches HTML components into its
+0x006 = den
+0x007 = , and lets its
+0x008 = paws
+0x009 = nimbly handle the events.
+0x00a = Today's mood:
+0x00b = 1 file
+0x00c = No dependencies
+0x00d = No build step
+0x00e = Multilingual
+0x00f = Thoughts
+0x010 = Releases
+0x011 = 🌐 Tiếng Việt
+0x012 = View this page in Vietnamese
+0x013 = The mood changes once a day, drawn with random.org
+0x020 = 😌 calm
+0x021 = 😋 hungry
+0x022 = 😴 sleepy
+0x023 = 🤩 excited
+0x024 = 🤔 thoughtful
+0x025 = 😤 grumpy
+0x026 = 🥰 cuddly
+
+# Multilingual
 0x101 = 🌐 Multilingual: one page, many languages
 0x102 = Interface text is written as _(id, "note") right in the HTML and components. Translations live in demo/lang/vi.lang and demo/lang/en.lang. Switching language reloads the page in the new language, while user input stays untouched.
 0x103 = Current language:
@@ -7,3 +36,151 @@
 0x110 = Hi, I'm {{name}}!
 0x111 = The pack has {{count}} raccoons. This card is the greeting.html component, translated as it is dropped.
 0x112 = Poke the raccoon
+
+# Den
+0x201 = 🏠 Den: where components live
+0x202 = Each raccoon card below is the file
+0x203 = . The first time,
+0x204 = fetches the file and stores it in the den. This demo stores it in
+0x205 = so later visits take it straight from the den without downloading it again.
+0x206 = fills data into
+0x207 = and escapes HTML automatically to stay safe.
+0x210 = RC.drop(): add to the end
+0x211 = ＋ Adopt (drop)
+0x212 = RC.drop(..., "afterbegin"): add to the front
+0x213 = ↑ Adopt to the front
+0x214 = RC.swap() with an array: clear, then drop 3 cards
+0x215 = ⇄ Swap the whole pack (swap)
+0x216 = RC.cleanDen(): clean every den
+0x217 = 🧹 Clean the den (cleanDen)
+0x218 = In the pack:
+0x219 = raccoons · In the den:
+0x21a = components stored
+
+# Second den: chat
+0x280 = 💬 A second den: chatting top to bottom
+0x281 = Above, the raccoons are raised side by side in the default den. Below, the whole pack chats top to bottom in a separate den created with
+0x282 = (since 2.1.0): its components live in
+0x283 = , stored with its own
+0x284 = so the two dens never clear each other's cache.
+0x285 = only cleans the chat den; the raccoon card den stays intact.
+0x286 = chat.drop(): say one more line
+0x287 = 💬 Say a line
+0x288 = chat.drop() with an array: say 3 lines at once
+0x289 = 💬 Say 3 lines
+0x28a = chat.swap(): clear the chat and start over
+0x28b = ↺ Start over
+0x28c = chat.cleanDen(): clean only the chat den
+0x28d = 🧹 Clean the chat den
+0x28e = Lines said:
+0x28f = · Chat den:
+0x290 = Hey Mochi, find anything tasty last night?
+0x291 = Half a loaf of bread and a slightly bruised apple.
+0x292 = Wash that apple really well before you eat it.
+0x293 = I know. Wearing a mask is no excuse to be messy.
+0x294 = Keep it down, you two, I'm watching the moon.
+0x295 = I heard our pack now has its own den just for chatting.
+0x296 = Yep, cleaning this den won't touch the den up there.
+0x297 = So no one gets cleaned out by mistake tonight. Time to sleep 💤
+
+# Paw
+0x301 = 🐾 Paw: nimble paws
+0x302 = No need to attach events to every button. Just put
+0x303 = in the HTML. When you click, the paw climbs up the DOM tree to the nearest
+0x304 = attribute, runs the
+0x305 = first, then the
+0x306 = with the same name. Every
+0x307 = found on the way up is gathered into
+0x310 = Change the mood
+0x311 = Object-style Trick: only takes the attributes declared in
+0x312 = 😋 Hungry
+0x313 = 😴 Sleepy
+0x314 = 🤩 Excited
+0x315 = Paw prints
+0x316 = feedings
+0x317 = Clear
+0x318 = Every time a paw touches something, a line is dropped here with
+
+# Mask
+0x401 = 🎭 Mask: inspect the node under the cursor
+0x402 = Turn on the mask and move the mouse around the page: a small panel shows
+0x403 = , the Trick name, tag, position and size of the node under the cursor. Handy when debugging the UI.
+0x404 = Turn Mask on / off
+0x405 = 🎭 Turn on Mask
+0x406 = 🙈 Turn off Mask
+
+# Thoughts
+0x501 = 🤔 The raccoon ponders
+0x502 = Raccoon Piece is a
+0x503 = library
+0x504 = , not a framework. It does a few small things well, then gets out of your way. Here is what the raccoon thinks whenever someone suggests a new feature.
+0x505 = Ask the raccoon what it is thinking
+0x506 = What is the raccoon thinking?
+0x507 = Click the raccoon to hear another thought.
+0x510 = The den is small, but it has everything you need.
+0x511 = Loops? JavaScript has been doing that well for ages.
+0x512 = One trick, one job. If one trick breaks, the others keep going.
+0x513 = Wash your data before eating it. You can never be too careful.
+0x514 = No build step. Drop the file into the page and it runs.
+0x515 = Old paths still work: links to old versions never change.
+0x516 = Want a router? Use another library, I can stand right beside it.
+0x517 = Fewer rules, fewer things to remember.
+0x520 = 🍃 Small and enough
+0x521 = One file, no dependencies, no build step. You can read the whole source in an afternoon.
+0x522 = 🧺 HTML is HTML, JS is JS
+0x523 = Templates only have
+0x524 = and
+0x525 = . Loops and conditions are written in the JavaScript you already know.
+0x526 = 🌳 No strings attached
+0x527 = It does not take over the page or set rules for your project. It works alongside any code, and you can use just Den or just Paw.
+0x528 = 🛡️ Safe by default
+0x529 = Data is HTML-escaped, components only load from allowed places, and a failing Trick does not take the rest down with it.
+0x52a = 🔗 Never breaks what already works
+0x52b = Versioned embed links never change, and old names keep working.
+0x52c = 🙅 Things that will never be added
+0x52d = Loops or conditions in templates, a virtual DOM, state management, a router, a build step. If you need them, use a library made for that; the raccoon happily runs alongside.
+
+# Releases
+0x601 = 🏷️ Releases
+0x602 = Pick the version you want and click
+0x603 = Copy embed tag
+0x604 = , then paste it into your page and you are done. Versioned links never change and come with an
+0x605 = hash so the browser can check that the file has not been altered.
+0x606 = Always use the latest version
+0x607 = : updates itself when a new version ships, good for trying things out
+0x608 = Copy the embed tag for the latest version
+0x609 = Loading the version list...
+0x60a = 📋 Copy embed tag
+0x60b = This list is dropped in by
+0x60c = itself, from
+0x60d = . See also
+0x60e = latest
+0x60f = ✓ Copied
+0x610 = Copy the embed tag for v{{version}}
+0x611 = ⬇ Download
+
+# Install
+0x701 = 📦 Install
+0x702 = Copy the embed tag from
+0x703 = , or download
+0x704 = and include it in your page. Done.
+0x705 = Note: browsers block
+0x706 = when a file is opened directly
+0x707 = . Serve it through a static web server instead, for example
+0x708 = or
+
+# Raccoon card component, hobbies
+0x801 = Poke {{name}}
+0x802 = Eaten:
+0x803 = Feed {{name}}
+0x804 = Feed
+0x805 = Release {{name}} into the wild
+0x806 = Release
+0x810 = Washes apples really well before eating
+0x811 = Digs through bins at midnight
+0x812 = Climbs trees to watch the moon
+0x813 = Hides chestnuts everywhere
+0x814 = Goes for walks in a mask
+0x815 = Sleeps in until the afternoon
+0x816 = Catches fireflies
+0x817 = Plays in the stream
