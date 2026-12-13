@@ -50,9 +50,10 @@
 	 * Ghi 1 dấu chân vào nhật ký bằng component paw-log-item.
 	 * @param {string} name - tên Trick vừa chạy
 	 * @param {Object} detail - detail Trick nhận được
+	 * @returns {Promise} xong khi dòng nhật ký đã được chèn
 	 */
 	function track(name, detail) {
-		RC.drop(
+		return RC.drop(
 			'paw-log-item',
 			'paw-log',
 			{
@@ -85,9 +86,12 @@
 			track('swap-pack', detail)
 		},
 		'clean-den': function (detail) {
-			RC.cleanDen()
-			updateStats()
-			track('clean-den', detail)
+			// ghi nhật ký trước rồi mới dọn: dòng nhật ký cũng là 1 component (paw-log-item),
+			// nếu dọn trước thì track() lại tha nó về hang ngay và hang không bao giờ về 0
+			track('clean-den', detail).then(function () {
+				RC.cleanDen()
+				updateStats()
+			})
 		}
 	})
 
